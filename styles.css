@@ -3643,6 +3643,22 @@ body.no-scroll { overflow: hidden; }
 .note-row.is-open .note-status { background: var(--red-bg); color: var(--red); }
 .note-row.is-resolved .note-status { background: var(--green-bg); color: var(--green); }
 
+.note-images {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.note-image {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
 .note-meta {
   font-family: var(--font-mono);
   font-size: 10.5px;
