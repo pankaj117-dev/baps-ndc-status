@@ -7509,7 +7509,11 @@
         el("dt", null, ["Approval"]),
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
-            ? (cr.currentStatus ? "Pending approval" : approval.line) + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
+            ? // A pending CR with a current status reads just "Pending"
+              // (2026-11-30, SPM 1A CR-03); the current status has its own line.
+              cr.currentStatus
+              ? "Pending"
+              : approval.line + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
             : approval.missing || approval.plain || approval.closed
             ? approval.line
             : "Approved by " + cr.approvedBy + " on " + fmtDate(cr.approvedDate),
