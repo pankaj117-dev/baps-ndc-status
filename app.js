@@ -2168,6 +2168,12 @@
   // of guessing (`approvedBy` / `approvedDate` in data.json).
   function crApproval(cr) {
     const status = String((cr && cr.approvalStatus) || "TBD");
+    // `approvalNotApplicable: true` (2026-11-30, SPM 1A CR-06): the CR was
+    // closed without going to approval (e.g. "Not Possible to Implement"),
+    // so only its `currentStatus` is shown, as a grey pill.
+    if (cr && cr.approvalNotApplicable) {
+      return { cls: "is-closed", pill: cr.currentStatus || status, line: "Not applicable", missing: false, pending: false, closed: true };
+    }
     if (crStatusClass(status) === "is-approved") {
       // `approvalDetailsNotRequired: true` (2026-11-24, SPM 1A CR-01/CR-02):
       // the PM confirmed the CR as approved without an approver or date on
@@ -2201,7 +2207,7 @@
 
   function crStatusPills(cr, approval) {
     const pill = el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]);
-    if (!cr.currentStatus) return pill;
+    if (!cr.currentStatus || approval.closed) return pill;
     const wip = el("span", { class: "cr-log-status is-wip", title: "Current status" }, [cr.currentStatus]);
     return approval.pending ? el("span", { class: "cr-row-pills" }, [pill, wip]) : wip;
   }
@@ -2224,7 +2230,7 @@
             cr.description ? el("span", { class: "cr-row-desc" }, [cr.description]) : null,
             // A pending CR with a current status shows just its two pills
             // (2026-11-30, SPM 1A CR-03), so the red line is left out.
-            approval.pending && cr.currentStatus
+            (approval.pending && cr.currentStatus) || approval.closed
               ? null
               : el(
                   "span",
@@ -7457,7 +7463,9 @@
         el("div", null, [
           el("div", { class: "stagedetail-kicker" }, [project.name.toUpperCase() + " · CHANGE REQUEST " + cr.num]),
           el("h2", null, [cr.title || "Untitled change request"]),
-          cr.currentStatus && !approval.pending
+          approval.closed
+            ? el("span", { class: "cr-log-status is-closed" }, [approval.pill])
+            : cr.currentStatus && !approval.pending
             ? el("span", { class: "cr-log-status is-wip" }, [cr.currentStatus])
             : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
           cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status is-wip cr-detail-pill2" }, [cr.currentStatus]) : null,
@@ -7474,7 +7482,7 @@
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
             ? (cr.currentStatus ? "Pending approval" : approval.line) + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
-            : approval.missing || approval.plain
+            : approval.missing || approval.plain || approval.closed
             ? approval.line
             : "Approved by " + cr.approvedBy + " on " + fmtDate(cr.approvedDate),
         ]),
