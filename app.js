@@ -323,20 +323,61 @@
     });
   }
 
+  // Mark resolved does not close the item here. It asks what was done, then
+  // gives the person a note to paste to Claude. Claude writes the resolved
+  // date and the action into notes.json, which is what everyone else sees.
   function resolveLink(note, projectName) {
-    const wrap = el("span", { class: "resolve-actions" });
-
+    const wrap = el("div", { class: "resolve-actions" });
     const resolveBtn = el(
       "button",
-      { type: "button", class: "resolve-link", title: "Close this out — no GitHub needed, just hides it here" },
-      ["✓ Resolve"]
+      { type: "button", class: "resolve-link", title: "Record how this was resolved, then send it to Claude" },
+      ["Mark resolved"]
     );
-    resolveBtn.addEventListener("click", () => {
-      setLocallyResolved(note.id, true);
-      refreshProjectViews(note.projectId);
+    resolveBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (wrap.querySelector(".resolve-form") || wrap.querySelector(".resolve-handoff")) return;
+      const form = el("form", { class: "resolve-form" });
+      form.appendChild(el("label", null, ["What did you do to resolve this?"]));
+      const action = el("textarea", { rows: "3", required: "true", placeholder: "Emailed the UAT delay and updated the delay log." });
+      form.appendChild(action);
+      form.appendChild(el("label", null, ["Your name"]));
+      const who = el("input", { type: "text", required: "true", placeholder: "Jay Patel" });
+      form.appendChild(who);
+      form.appendChild(el("button", { type: "submit", class: "resolve-link" }, ["Prepare note for Claude"]));
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const done = action.value.trim();
+        const name = who.value.trim();
+        if (!done || !name) return;
+        const message = [
+          "Resolve this feedback on the NDC dashboard.",
+          "Project: " + projectName,
+          "Note id: " + (note.id || ""),
+          "Feedback: " + (note.text || ""),
+          "Resolved on: " + todayISO(),
+          "Resolved by: " + name,
+          "Action taken: " + done,
+          "Set status to resolved, resolvedAt to the date above, resolvedBy, and resolutionNote to the action taken. Then seal the vault.",
+        ].join("\n");
+        const handoff = el("div", { class: "resolve-handoff" });
+        handoff.appendChild(el("p", null, ["This stays open until Claude saves it. Paste this to Claude:"]));
+        const box = el("textarea", { readonly: "true", rows: "8" });
+        box.value = message;
+        handoff.appendChild(box);
+        const copyBtn = el("button", { type: "button", class: "resolve-link" }, ["Copy for Claude"]);
+        copyBtn.addEventListener("click", () => {
+          const finish = () => { copyBtn.textContent = "Copied"; };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(message).then(finish).catch(() => box.select());
+          else { box.select(); finish(); }
+        });
+        handoff.appendChild(copyBtn);
+        form.replaceWith(handoff);
+      });
+      wrap.appendChild(form);
+      action.focus();
     });
     wrap.appendChild(resolveBtn);
-
     return wrap;
   }
 
@@ -6438,16 +6479,13 @@
           plural(issues, "issue")
         );
       }
-      case "followups": {
-        const open = openNotesFor(p.id).length;
-        const all = NOTES.filter((note) => note.projectId === p.id).length;
-        if (!all) return "No follow-ups yet";
-        if (!open) return plural(all, "follow-up") + " · all resolved";
-        return open === all ? plural(open, "open follow-up") : open + " open · " + (all - open) + " resolved";
-      }
       case "feedback": {
-        const n = NOTES.filter((note) => note.projectId === p.id).length;
-        return n ? plural(n, "feedback entry", "feedback entries") : "No feedback logged yet";
+        const all = NOTES.filter((note) => note.projectId === p.id);
+        const open = all.filter((note) => noteStatus(note) === "open").length;
+        if (!all.length) return "No feedback yet";
+        if (!open) return plural(all.length, "item") + " · all completed";
+        if (open === all.length) return plural(open, "open item");
+        return open + " open · " + (all.length - open) + " completed";
       }
       default:
         return "";
@@ -6460,7 +6498,7 @@
     const effective = noteStatus(n);
     const locallyOnly = effective === "resolved" && n.status !== "resolved";
     return el("div", { class: "note-row " + (effective === "open" ? "is-open" : "is-resolved") }, [
-      el("span", { class: "note-status" }, [effective === "open" ? "OPEN" : "RESOLVED"]),
+      el("span", { class: "note-status" }, [effective === "open" ? "OPEN" : "COMPLETED"]),
       el("span", { class: "note-text" }, [n.text]),
       ...(n.mitigationImpact
         ? [el("span", { class: "note-mitigation" }, ["Mitigation / impact: " + n.mitigationImpact])]
@@ -6469,11 +6507,14 @@
         ? [el("span", { class: "note-mitigation" }, ["Resolution: " + n.resolutionNote])]
         : []),
       el("span", { class: "note-meta" }, [
-        (n.raisedBy ? n.raisedBy + " · " : "") + fmtDate((n.createdAt || "").slice(0, 10)),
-        n.status === "resolved" && n.resolvedBy
-          ? " · resolved by " + n.resolvedBy + (n.resolvedAt ? " " + fmtDate((n.resolvedAt || "").slice(0, 10)) : "")
+        n.raisedBy || "",
+        effective === "resolved"
+          ? (n.raisedBy ? " · " : "") +
+            "Completed" +
+            (n.resolvedAt ? " " + fmtDate((n.resolvedAt || "").slice(0, 10)) : "") +
+            (n.resolvedBy ? " · " + n.resolvedBy : "") +
+            (locallyOnly ? " · this browser only" : "")
           : "",
-        locallyOnly ? " · resolved in your browser, not yet synced" : "",
       ]),
       ...(effective === "open" ? [resolveLink(n, p.name)] : []),
       ...(locallyOnly ? [resolvedActions(n, p.name)] : []),
@@ -6483,7 +6524,6 @@
   function buildProjectDetail(p) {
     const isLate = p.delayDays > 0;
     const eStatus = effectiveStatus(p);
-    const openFollowUps = openNotesFor(p.id);
     const allNotes = NOTES.filter((n) => n.projectId === p.id);
     const weeks = weeklyHistoryForProject(p.id);
 
@@ -6529,7 +6569,6 @@
       { id: "changedecisions", label: "Change requests", icon: "swap" },
       { id: "depsrisks", label: "Dependencies & risks", icon: "alert" },
       { id: "features", label: "Features & bugs", icon: "sparkle" },
-      { id: "followups", label: "Follow-ups", icon: "check" },
       { id: "feedback", label: "Feedback", icon: "chat" },
     ];
 
@@ -6538,7 +6577,6 @@
     // start active/open — the whole list starts fully collapsed.
     const depsRisksPanel = el("div", { class: "detail-tab-panel", "data-tab": "depsrisks" });
     const weekOverWeekPanel = el("div", { class: "detail-tab-panel", "data-tab": "weekoverweek" });
-    const followupsPanel = el("div", { class: "detail-tab-panel", "data-tab": "followups" });
     const schedulePanel = el("div", { class: "detail-tab-panel", "data-tab": "schedule" });
     const feedbackPanel = el("div", { class: "detail-tab-panel", "data-tab": "feedback" });
     const changeDecisionsPanel = el("div", { class: "detail-tab-panel", "data-tab": "changedecisions" });
@@ -6547,7 +6585,6 @@
     const PANELS_BY_TAB = {
       depsrisks: depsRisksPanel,
       weekoverweek: weekOverWeekPanel,
-      followups: followupsPanel,
       schedule: schedulePanel,
       feedback: feedbackPanel,
       changedecisions: changeDecisionsPanel,
@@ -6600,41 +6637,53 @@
       });
     });
 
-    // Follow-ups tab always exists (even with none open) so a stable set
-    // of tabs is available no matter what — clicking the "0 follow-ups"
-    // badge would otherwise have nowhere sensible to land.
-    followupsPanel.appendChild(el("h3", { class: "weekly-subhead", id: "detail-followups-section" }, ["Follow-ups"]));
-    const resolvedFollowUps = allNotes
-      .filter((n) => noteStatus(n) === "resolved")
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    if (!openFollowUps.length && resolvedFollowUps.length) {
-      followupsPanel.appendChild(el("p", { class: "empty-note" }, ["No open follow-ups."]));
-    }
-    if (openFollowUps.length) {
-      followupsPanel.appendChild(
-        el("div", { class: "detail-block followups" }, [
-          el(
-            "ul",
-            null,
-            openFollowUps.map((n) =>
-              el("li", { class: "followup-item" }, [
-                el("span", null, [n.text + (n.raisedBy ? ` — ${n.raisedBy}` : "")]),
-                resolveLink(n, p.name),
-              ])
-            )
-          ),
-        ])
-      );
-    } else if (!resolvedFollowUps.length) {
-      followupsPanel.appendChild(el("p", { class: "empty-note" }, ["No follow-ups yet."]));
-    }
-    if (resolvedFollowUps.length) {
-      followupsPanel.appendChild(
-        el("h4", { class: "followups-resolved-head" }, ["Resolved (" + resolvedFollowUps.length + ")"])
-      );
-      const resolvedList = el("div", { class: "notes-list" });
-      resolvedFollowUps.forEach((n) => resolvedList.appendChild(buildNoteRow(n, p)));
-      followupsPanel.appendChild(resolvedList);
+    // Feedback is the one list: submitted date, what was said, and whether
+    // it is still open or completed. The old Follow-ups tile was the same
+    // notes, so it is not a separate tab.
+    feedbackPanel.appendChild(
+      buildCallScratch(
+        p,
+        "feedback",
+        "Notes from the call",
+        "Type feedback raised on the call. It is added to this list."
+      )
+    );
+    const openCount = allNotes.filter((n) => noteStatus(n) === "open").length;
+    const doneCount = allNotes.length - openCount;
+    feedbackPanel.appendChild(el("h3", { class: "weekly-subhead", id: "detail-followups-section" }, ["Feedback"]));
+    feedbackPanel.appendChild(
+      el("p", { class: "feedback-counts" }, [
+        allNotes.length
+          ? allNotes.length + " submitted · " + openCount + " open · " + doneCount + " completed"
+          : "Nothing submitted yet.",
+      ])
+    );
+    if (!allNotes.length) {
+      feedbackPanel.appendChild(el("p", { class: "empty-note" }, ["No feedback for this project yet."]));
+    } else {
+      const byDate = new Map();
+      allNotes.forEach((n) => {
+        const day = (n.createdAt || "").slice(0, 10) || "undated";
+        if (!byDate.has(day)) byDate.set(day, []);
+        byDate.get(day).push(n);
+      });
+      [...byDate.keys()]
+        .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
+        .forEach((day) => {
+          const dayNotes = byDate.get(day).slice().sort((a, b) => {
+            const ao = noteStatus(a) === "open" ? 0 : 1;
+            const bo = noteStatus(b) === "open" ? 0 : 1;
+            return ao - bo;
+          });
+          const block = el("section", { class: "feedback-day" });
+          block.appendChild(
+            el("h4", { class: "feedback-day-head" }, [day === "undated" ? "Date not recorded" : "Submitted " + fmtDate(day)])
+          );
+          const list = el("div", { class: "notes-list" });
+          dayNotes.forEach((n) => list.appendChild(buildNoteRow(n, p)));
+          block.appendChild(list);
+          feedbackPanel.appendChild(block);
+        });
     }
 
     // Change & Decisions tab — the two structured logs from the "five
@@ -7281,27 +7330,6 @@
       renderSnapshotSections(historySnapshotSections, p, weeks[weeks.length - 1].asOf, true, { readOnly: true, depsAndRisks: false });
     }
 
-    // Full feedback history
-    feedbackPanel.appendChild(
-      buildCallScratch(
-        p,
-        "feedback",
-        "Notes from the call",
-        "Type feedback raised on the call. Clean it up into a follow-up later."
-      )
-    );
-    feedbackPanel.appendChild(el("h3", { class: "weekly-subhead" }, ["Feedback history"]));
-    if (!allNotes.length) {
-      feedbackPanel.appendChild(el("p", { class: "empty-note" }, ["No feedback logged for this project yet."]));
-    } else {
-      const notesList = el("div", { class: "notes-list" });
-      allNotes
-        .slice()
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-        .forEach((n) => notesList.appendChild(buildNoteRow(n, p)));
-      feedbackPanel.appendChild(notesList);
-    }
-
     return root;
   }
 
@@ -7316,7 +7344,7 @@
     "detail-risks-section": "depsrisks",
     "detail-escalations-section": "depsrisks",
     "raid-log-section": "depsrisks",
-    "detail-followups-section": "followups",
+    "detail-followups-section": "feedback",
     "detailScheduleSection": "delay",
     "milestones-section": "schedule",
     "delay-log-section": "delay",

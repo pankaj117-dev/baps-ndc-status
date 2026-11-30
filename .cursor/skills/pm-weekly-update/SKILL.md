@@ -230,6 +230,20 @@ not just the ones the PM happened to think to mention. Only move to
    commits), `git fetch && git merge origin/main`, resolve any
    conflict, and retry — don't force-push.
 
+## Resolve feedback
+
+When someone pastes a "Resolve this feedback" note, update that `id` in
+`notes.json` (unseal first if the file is not on disk):
+
+- `status`: `"resolved"`
+- `resolvedAt`: the date they gave, as `YYYY-MM-DDT00:00:00Z`
+- `resolvedBy`: the name they gave
+- `resolutionNote`: the action taken
+
+Do not delete the note. Then `node scripts/seal_dashboard.mjs` and commit
+`vault/notes.bin` only. The item stays open on the dashboard until this is
+saved, so the resolved date and the action taken show for everyone.
+
 ## Repeat
 
 A PM can run through the interview again for another project, or add a

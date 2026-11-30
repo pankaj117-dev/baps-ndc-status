@@ -4,6 +4,23 @@
 (function () {
   "use strict";
 
+  const themeBtn = document.getElementById("themeToggle");
+  function applyTheme(dark) {
+    if (dark) document.documentElement.setAttribute("data-theme", "dark");
+    else document.documentElement.removeAttribute("data-theme");
+    if (!themeBtn) return;
+    themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+    themeBtn.setAttribute("aria-label", dark ? "Turn off dark mode" : "Turn on dark mode");
+  }
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const dark = document.documentElement.getAttribute("data-theme") !== "dark";
+      applyTheme(dark);
+      try { localStorage.setItem("baps-ndc-theme", dark ? "dark" : "light"); } catch (e) {}
+    });
+  }
+
   const SESSION = "baps-ndc-gate";
   const ITERATIONS = 150000;
   const form = document.getElementById("gateForm");
