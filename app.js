@@ -2199,6 +2199,13 @@
     );
   }
 
+  function crStatusPills(cr, approval) {
+    const pill = el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]);
+    if (!cr.currentStatus) return pill;
+    const wip = el("span", { class: "cr-log-status is-wip", title: "Current status" }, [cr.currentStatus]);
+    return approval.pending ? el("span", { class: "cr-row-pills" }, [pill, wip]) : wip;
+  }
+
   function buildChangeRequestLog(p) {
     const items = p.changeRequests || [];
     if (!items.length) {
@@ -2232,11 +2239,11 @@
                 ])
               : null,
           ]),
-          // `currentStatus` (2026-11-30, SPM 1A): where an approved CR is now,
-          // e.g. "QA (WIP)". It replaces the pill; the approval line stays.
-          cr.currentStatus
-            ? el("span", { class: "cr-log-status is-wip", title: "Current status · " + (cr.approvalStatus || "TBD") }, [cr.currentStatus])
-            : el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]),
+          // `currentStatus` (2026-11-30, SPM 1A): where a CR is now, e.g.
+          // "QA(WIP)" or "Discussed & Estimated". On an approved CR it
+          // replaces the pill (the approval line still says Approved); on a
+          // pending CR the "Pending approval" pill stays and it sits below.
+          crStatusPills(cr, approval),
           el("span", { class: "cr-row-chevron", "aria-hidden": "true" }, ["›"]),
         ]
       );
@@ -7446,7 +7453,7 @@
         el("div", null, [
           el("div", { class: "stagedetail-kicker" }, [project.name.toUpperCase() + " · CHANGE REQUEST " + cr.num]),
           el("h2", null, [cr.title || "Untitled change request"]),
-          cr.currentStatus
+          cr.currentStatus && !approval.pending
             ? el("span", { class: "cr-log-status is-wip" }, [cr.currentStatus])
             : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
         ]),

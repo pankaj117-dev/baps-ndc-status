@@ -4664,12 +4664,22 @@ dd.is-missing {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cr-row-pills {
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
 .cr-row-chevron { color: var(--ink-faint); font-size: 18px; line-height: 1; }
 .cr-detail-text { white-space: pre-line; line-height: 1.5; }
 
 @media (max-width: 720px) {
   .cr-row { grid-template-columns: 36px minmax(0, 1fr) 14px; }
-  .cr-row-meta, .cr-row .cr-log-status { grid-column: 2; justify-self: start; }
+  .cr-row-meta, .cr-row .cr-log-status, .cr-row-pills { grid-column: 2; justify-self: start; }
+  .cr-row-pills { flex-direction: row; flex-wrap: wrap; }
 }
 
 .hotfix-plan { margin-top: 20px; }
