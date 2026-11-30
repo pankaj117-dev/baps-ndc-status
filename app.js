@@ -6514,6 +6514,14 @@
       ...(n.status === "resolved" && n.resolutionNote
         ? [el("span", { class: "note-mitigation" }, ["Resolution: " + n.resolutionNote])]
         : []),
+      // Screenshots (2026-11-30, myMandir 1B): `images: [{ src, alt }]`,
+      // where `src` is a data: URL so the picture stays inside the
+      // encrypted notes vault instead of a public file in the repo.
+      ...((n.images || []).filter((im) => im && im.src).length
+        ? [el("div", { class: "note-images" }, n.images.filter((im) => im && im.src).map((im) =>
+            el("img", { class: "note-image", src: im.src, alt: im.alt || "Screenshot", loading: "lazy" })
+          ))]
+        : []),
       el("span", { class: "note-meta" }, [
         (n.raisedBy ? n.raisedBy + " · " : "") + fmtDate((n.createdAt || "").slice(0, 10)),
         n.status === "resolved" && n.resolvedBy
