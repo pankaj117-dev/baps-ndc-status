@@ -2213,7 +2213,8 @@
     // closed without going to approval (e.g. "Not Possible to Implement"),
     // so only its `currentStatus` is shown, as a grey pill.
     if (cr && cr.approvalNotApplicable) {
-      return { cls: "is-closed", pill: cr.currentStatus || status, line: "Not applicable", missing: false, pending: false, closed: true };
+      // The details screen's Approval reads "Pending" (PM, 2026-11-30).
+      return { cls: "is-closed", pill: cr.currentStatus || status, line: "Pending", missing: false, pending: false, closed: true };
     }
     if (crStatusClass(status) === "is-approved") {
       // `approvalDetailsNotRequired: true` (2026-11-24, SPM 1A CR-01/CR-02):
