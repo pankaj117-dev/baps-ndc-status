@@ -2232,7 +2232,11 @@
                 ])
               : null,
           ]),
-          el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]),
+          // `currentStatus` (2026-11-30, SPM 1A): where an approved CR is now,
+          // e.g. "QA (WIP)". It replaces the pill; the approval line stays.
+          cr.currentStatus
+            ? el("span", { class: "cr-log-status is-wip", title: "Current status · " + (cr.approvalStatus || "TBD") }, [cr.currentStatus])
+            : el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]),
           el("span", { class: "cr-row-chevron", "aria-hidden": "true" }, ["›"]),
         ]
       );
@@ -7442,7 +7446,9 @@
         el("div", null, [
           el("div", { class: "stagedetail-kicker" }, [project.name.toUpperCase() + " · CHANGE REQUEST " + cr.num]),
           el("h2", null, [cr.title || "Untitled change request"]),
-          el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
+          cr.currentStatus
+            ? el("span", { class: "cr-log-status is-wip" }, [cr.currentStatus])
+            : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
         ]),
       ])
     );
@@ -7460,6 +7466,7 @@
             ? approval.line
             : "Approved by " + cr.approvedBy + " on " + fmtDate(cr.approvedDate),
         ]),
+        ...(cr.currentStatus ? [el("dt", null, ["Current status"]), el("dd", null, [cr.currentStatus])] : []),
         ...(cr.uatDeploymentDate
           ? [el("dt", null, ["UAT deployment"]), el("dd", null, [fmtDate(cr.uatDeploymentDate)])]
           : []),
