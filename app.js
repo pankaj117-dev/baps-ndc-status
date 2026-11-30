@@ -2222,11 +2222,15 @@
           el("span", { class: "cr-row-main" }, [
             el("span", { class: "cr-row-title" }, [cr.title || "Untitled change request"]),
             cr.description ? el("span", { class: "cr-row-desc" }, [cr.description]) : null,
-            el(
-              "span",
-              { class: "cr-row-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : " is-approved") },
-              [approval.line]
-            ),
+            // A pending CR with a current status shows just its two pills
+            // (2026-11-30, SPM 1A CR-03), so the red line is left out.
+            approval.pending && cr.currentStatus
+              ? null
+              : el(
+                  "span",
+                  { class: "cr-row-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : " is-approved") },
+                  [approval.line]
+                ),
           ]),
           el("span", { class: "cr-row-meta" }, [
             cr.submittedDate ? fmtDateShort(cr.submittedDate) : "—",
@@ -7456,6 +7460,7 @@
           cr.currentStatus && !approval.pending
             ? el("span", { class: "cr-log-status is-wip" }, [cr.currentStatus])
             : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
+          cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status is-wip cr-detail-pill2" }, [cr.currentStatus]) : null,
         ]),
       ])
     );
@@ -7468,7 +7473,7 @@
         el("dt", null, ["Approval"]),
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
-            ? approval.line + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
+            ? (cr.currentStatus ? "Pending approval" : approval.line) + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
             : approval.missing || approval.plain
             ? approval.line
             : "Approved by " + cr.approvedBy + " on " + fmtDate(cr.approvedDate),
