@@ -1165,6 +1165,35 @@
     return items.length ? items.map((d) => el("li", null, [d])) : [el("li", null, ["—"])];
   }
 
+  // A mitigation written as separate "Impact: …" and "Mitigation: …" lines
+  // (2026-11-24, myBKY 2A) shows each part on its own line, with "Impact" /
+  // "Mitigation" in the same label style as "Mitigation / impact:". Any other
+  // text (single line, or lines without those headings) renders as before.
+  function splitImpactMitigation(text) {
+    if (!text || String(text).indexOf("\n") < 0) return null;
+    const lines = String(text).split("\n").map((s) => s.trim()).filter(Boolean);
+    const parts = lines.map((line) => {
+      const m = /^(Impact|Mitigation):\s*(.*)$/i.exec(line);
+      return m ? { head: m[1], body: m[2] } : null;
+    });
+    return parts.length && parts.every(Boolean) ? parts : null;
+  }
+
+  function mitigationBlock(label, mitigation) {
+    const parts = splitImpactMitigation(mitigation);
+    if (!parts) {
+      return el("div", { class: "paired-item-mitigation" + (mitigation ? "" : " is-missing") }, [
+        el("span", { class: "mitigation-label" }, [label + ": "]),
+        mitigation || "Not yet documented",
+      ]);
+    }
+    return el(
+      "div",
+      { class: "paired-item-mitigation" },
+      parts.map((part) => el("div", null, [el("span", { class: "mitigation-label" }, [part.head + ": "]), part.body]))
+    );
+  }
+
   function pairedList(items, mitigations, label, teams) {
     if (!items.length) return [el("li", null, ["—"])];
     return items.map((text, i) => {
@@ -1177,10 +1206,7 @@
             ? [el("span", { class: "team-tag" + (team ? "" : " is-missing") }, [team || "No team labeled"])]
             : []),
         ]),
-        el("div", { class: "paired-item-mitigation" + (mitigation ? "" : " is-missing") }, [
-          el("span", { class: "mitigation-label" }, [label + ": "]),
-          mitigation || "Not yet documented",
-        ]),
+        mitigationBlock(label, mitigation),
       ]);
     });
   }
@@ -2183,7 +2209,19 @@
   // of guessing (`approvedBy` / `approvedDate` in data.json).
   function crApproval(cr) {
     const status = String((cr && cr.approvalStatus) || "TBD");
+    // `approvalNotApplicable: true` (2026-11-30, SPM 1A CR-06): the CR was
+    // closed without going to approval (e.g. "Not Possible to Implement"),
+    // so only its `currentStatus` is shown, as a grey pill.
+    if (cr && cr.approvalNotApplicable) {
+      return { cls: "is-closed", pill: cr.currentStatus || status, line: "Not applicable", missing: false, pending: false, closed: true };
+    }
     if (crStatusClass(status) === "is-approved") {
+      // `approvalDetailsNotRequired: true` (2026-11-24, SPM 1A CR-01/CR-02):
+      // the PM confirmed the CR as approved without an approver or date on
+      // record, so it reads plain "Approved" instead of the missing note.
+      if (cr && cr.approvalDetailsNotRequired) {
+        return { cls: "is-approved", pill: status, line: "Approved", missing: false, pending: false, plain: true };
+      }
       const by = String((cr && cr.approvedBy) || "").trim();
       const date = cr && cr.approvedDate ? fmtDateShort(cr.approvedDate) : "";
       const missing = !by || !date;
@@ -2208,6 +2246,13 @@
     );
   }
 
+  function crStatusPills(cr, approval) {
+    const pill = el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]);
+    if (!cr.currentStatus || approval.closed) return pill;
+    const wip = el("span", { class: "cr-log-status is-wip", title: "Current status" }, [cr.currentStatus]);
+    return approval.pending ? el("span", { class: "cr-row-pills" }, [pill, wip]) : wip;
+  }
+
   function buildChangeRequestLog(p) {
     const items = p.changeRequests || [];
     if (!items.length) {
@@ -2224,11 +2269,15 @@
           el("span", { class: "cr-row-main" }, [
             el("span", { class: "cr-row-title" }, [cr.title || "Untitled change request"]),
             cr.description ? el("span", { class: "cr-row-desc" }, [cr.description]) : null,
-            el(
-              "span",
-              { class: "cr-row-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : " is-approved") },
-              [approval.line]
-            ),
+            // A pending CR with a current status shows just its two pills
+            // (2026-11-30, SPM 1A CR-03), so the red line is left out.
+            (approval.pending && cr.currentStatus) || approval.closed
+              ? null
+              : el(
+                  "span",
+                  { class: "cr-row-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : " is-approved") },
+                  [approval.line]
+                ),
           ]),
           el("span", { class: "cr-row-meta" }, [
             cr.submittedDate ? fmtDateShort(cr.submittedDate) : "—",
@@ -2241,7 +2290,11 @@
                 ])
               : null,
           ]),
-          el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]),
+          // `currentStatus` (2026-11-30, SPM 1A): where a CR is now, e.g.
+          // "QA(WIP)" or "Discussed & Estimated". On an approved CR it
+          // replaces the pill (the approval line still says Approved); on a
+          // pending CR the "Pending approval" pill stays and it sits below.
+          crStatusPills(cr, approval),
           el("span", { class: "cr-row-chevron", "aria-hidden": "true" }, ["›"]),
         ]
       );
@@ -2438,13 +2491,30 @@
   // group (bugs, CRs, …) with an optional note underneath. Shape:
   // { summary, groups: [{ title, metrics: [{ label, num, tone? }], note }] }.
   // The Post-Release Issues & RCA table, when given, slots in right after
-  // the first group (the bug tiles), ahead of the CR tiles.
+  // the first group (the bug tiles). Change-request groups (title says
+  // "change request") are left out here and shown on the Change requests
+  // tab instead, via buildPostProdCrTiles (2026-11-24).
+  const isCrGroup = (g) => /change request/i.test(g.title || "");
+
   function buildPostProdBugs(data, issues) {
     const wrap = el("div", { class: "postprod-bugs" }, [
       el("h3", { class: "weekly-subhead", id: "postprod-bugs-section" }, ["Post-prod bugs"]),
       data.summary ? el("p", { class: "section-subhead" }, [data.summary]) : null,
     ]);
-    (data.groups || []).forEach((g, i) => {
+    appendPostProdGroups(wrap, (data.groups || []).filter((g) => !isCrGroup(g)), issues);
+    return wrap;
+  }
+
+  function buildPostProdCrTiles(data) {
+    const groups = (data.groups || []).filter(isCrGroup);
+    if (!groups.length) return null;
+    const wrap = el("div", { class: "postprod-bugs" });
+    appendPostProdGroups(wrap, groups, null);
+    return wrap;
+  }
+
+  function appendPostProdGroups(wrap, groups, issues) {
+    groups.forEach((g, i) => {
       wrap.appendChild(el("h4", { class: "hotfix-plan-title" }, [g.title]));
       const row = el("div", { class: "feature-kpi-row" });
       g.metrics.forEach((m) => {
@@ -2459,7 +2529,6 @@
       if (g.note) wrap.appendChild(el("p", { class: "postprod-bugs-note" }, [g.note]));
       if (i === 0 && (issues || []).length) wrap.appendChild(buildPostReleaseIssues(issues, true));
     });
-    return wrap;
   }
 
   // Post-Release Issues & RCA (2026-11-03, GMS 1.4) — production issues
@@ -4653,10 +4722,7 @@
               ]),
           dep.stage ? el("span", { class: "stage-tag" }, [dep.stage + " →"]) : null,
         ].filter(Boolean)),
-        el("div", { class: "paired-item-mitigation" + (mitigation ? "" : " is-missing") }, [
-          el("span", { class: "mitigation-label" }, ["Mitigation / impact: "]),
-          mitigation || "Not yet documented",
-        ]),
+        mitigationBlock("Mitigation / impact", mitigation),
         actions.length ? el("div", { class: "dep-actions-row" }, actions) : null,
       ].filter(Boolean));
       // 2026-11-04, explicit request: clicking a dependency should land
@@ -6450,6 +6516,7 @@
         return plural(cr, "change request") + " · " + plural(dec, "decision");
       }
       case "features": {
+        if (p.hideFeatureTracker && p.postProdBugs) return p.postProdBugs.summary || "Post-prod bugs";
         const feats = p.features || [];
         if (!feats.length) return "No features or bugs tracked yet";
         const bugs = feats.filter(isBugFeatureItem);
@@ -6701,6 +6768,8 @@
       ])
     );
     changeDecisionsPanel.appendChild(buildChangeRequestLog(p));
+    const postProdCrTiles = p.postProdBugs ? buildPostProdCrTiles(p.postProdBugs) : null;
+    if (postProdCrTiles) changeDecisionsPanel.appendChild(postProdCrTiles);
 
     changeDecisionsPanel.appendChild(el("h3", { class: "weekly-subhead", id: "decision-log-section" }, ["Decision Log"]));
     changeDecisionsPanel.appendChild(
@@ -6720,13 +6789,19 @@
     // the tab button/panel/jump-link entry; no changes to those two
     // functions or to `data.json`'s `features` field were needed.
     // (`buildFeatureTracker()` calls `buildFeatureKpis()` internally.)
-    featuresPanel.appendChild(el("h3", { class: "weekly-subhead", id: "feature-tracker-section" }, ["Feature / bug tracker"]));
-    featuresPanel.appendChild(
-      el("p", { class: "section-subhead" }, [
-        "Feature-level breakdown by sprint and bug tracker, in separate tabs — each with its own counts, planned vs. actual dates and delay reasons.",
-      ])
-    );
-    featuresPanel.appendChild(buildFeatureTracker(p));
+    // `hideFeatureTracker` (2026-11-24, GMS 1.4) drops the tracker so the
+    // tab shows only Post-prod bugs; the `features` data stays in place.
+    if (!p.hideFeatureTracker) {
+      featuresPanel.appendChild(el("h3", { class: "weekly-subhead", id: "feature-tracker-section" }, ["Feature / bug tracker"]));
+      featuresPanel.appendChild(
+        el("p", { class: "section-subhead" }, [
+          "Feature-level breakdown by sprint and bug tracker, in separate tabs — each with its own counts, planned vs. actual dates and delay reasons.",
+        ])
+      );
+      featuresPanel.appendChild(buildFeatureTracker(p));
+    }
+    if (p.postProdBugs) featuresPanel.appendChild(buildPostProdBugs(p.postProdBugs, p.postReleaseIssues));
+    else if ((p.postReleaseIssues || []).length) featuresPanel.appendChild(buildPostReleaseIssues(p.postReleaseIssues));
 
     // Current Stage / Next Milestone / Go-Live / Status facts — shown as
     // the Schedule accordion row's expanded content, right under its
@@ -7197,8 +7272,6 @@
     renderSnapshotSections(liveSnapshotSections, p, null, true, { weeklyStatus: false });
     depsRisksPanel.appendChild(liveSnapshotSections);
 
-    if (p.postProdBugs) depsRisksPanel.appendChild(buildPostProdBugs(p.postProdBugs, p.postReleaseIssues));
-    else if ((p.postReleaseIssues || []).length) depsRisksPanel.appendChild(buildPostReleaseIssues(p.postReleaseIssues));
 
     // RAID Log — Risks, Assumptions, Issues, Dependencies consolidated
     // into one log (slide 18), appended below the existing
@@ -7418,7 +7491,12 @@
         el("div", null, [
           el("div", { class: "stagedetail-kicker" }, [project.name.toUpperCase() + " · CHANGE REQUEST " + cr.num]),
           el("h2", null, [cr.title || "Untitled change request"]),
-          el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
+          approval.closed
+            ? el("span", { class: "cr-log-status is-closed" }, [approval.pill])
+            : cr.currentStatus && !approval.pending
+            ? el("span", { class: "cr-log-status is-wip" }, [cr.currentStatus])
+            : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
+          cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status is-wip cr-detail-pill2" }, [cr.currentStatus]) : null,
         ]),
       ])
     );
@@ -7431,11 +7509,12 @@
         el("dt", null, ["Approval"]),
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
-            ? approval.line + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
-            : approval.missing
+            ? (cr.currentStatus ? "Pending approval" : approval.line) + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
+            : approval.missing || approval.plain || approval.closed
             ? approval.line
             : "Approved by " + cr.approvedBy + " on " + fmtDate(cr.approvedDate),
         ]),
+        ...(cr.currentStatus ? [el("dt", null, ["Current status"]), el("dd", null, [cr.currentStatus])] : []),
         ...(cr.uatDeploymentDate
           ? [el("dt", null, ["UAT deployment"]), el("dd", null, [fmtDate(cr.uatDeploymentDate)])]
           : []),
@@ -7500,7 +7579,9 @@
       el("dt", null, ["Resolved"]),
       el("dd", null, [item.resolved ? "Yes" : "No — still open"]),
       el("dt", null, [isDep ? "Mitigation / impact" : "Mitigation plan"]),
-      el("dd", null, [item.mitigation || "Not yet documented"])
+      el("dd", null, splitImpactMitigation(item.mitigation)
+        ? splitImpactMitigation(item.mitigation).map((part) => el("div", null, [el("strong", null, [part.head + ": "]), part.body]))
+        : [item.mitigation || "Not yet documented"])
     );
 
     root.appendChild(el("dl", { class: "detail-facts itemdetail-facts" }, fields));

@@ -4629,6 +4629,9 @@ dd.is-missing {
 
 .cr-log-status.is-approved { background: var(--green-bg); color: var(--green); }
 .cr-log-status.is-pending { background: var(--red-bg); color: var(--red); }
+.cr-log-status.is-wip { background: var(--amber-bg); color: var(--amber); }
+.cr-detail-pill2 { margin-left: 6px; }
+.cr-log-status.is-closed { background: var(--line); color: var(--ink-soft); }
 .cr-row-approval {
   display: block;
   margin-top: 3px;
@@ -4737,12 +4740,22 @@ dd.is-missing {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cr-row-pills {
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
 .cr-row-chevron { color: var(--ink-faint); font-size: 18px; line-height: 1; }
 .cr-detail-text { white-space: pre-line; line-height: 1.5; }
 
 @media (max-width: 720px) {
   .cr-row { grid-template-columns: 36px minmax(0, 1fr) 14px; }
-  .cr-row-meta, .cr-row .cr-log-status { grid-column: 2; justify-self: start; }
+  .cr-row-meta, .cr-row .cr-log-status, .cr-row-pills { grid-column: 2; justify-self: start; }
+  .cr-row-pills { flex-direction: row; flex-wrap: wrap; }
 }
 
 .hotfix-plan { margin-top: 20px; }
