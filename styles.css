@@ -4562,6 +4562,7 @@ dd.is-missing {
 
 .cr-log-status.is-approved { background: var(--green-bg); color: var(--green); }
 .cr-log-status.is-pending { background: var(--red-bg); color: var(--red); }
+.cr-log-status.is-wip { background: var(--amber-bg); color: var(--amber); }
 .cr-row-approval {
   display: block;
   margin-top: 3px;
