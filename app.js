@@ -2213,7 +2213,8 @@
     // closed without going to approval (e.g. "Not Possible to Implement"),
     // so only its `currentStatus` is shown, as a grey pill.
     if (cr && cr.approvalNotApplicable) {
-      return { cls: "is-closed", pill: cr.currentStatus || status, line: "Not applicable", missing: false, pending: false, closed: true };
+      // The details screen's Approval reads "Pending" (PM, 2026-11-30).
+      return { cls: "is-closed", pill: cr.currentStatus || status, line: "Pending", missing: false, pending: false, closed: true };
     }
     if (crStatusClass(status) === "is-approved") {
       // `approvalDetailsNotRequired: true` (2026-11-24, SPM 1A CR-01/CR-02):
@@ -7509,7 +7510,11 @@
         el("dt", null, ["Approval"]),
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
-            ? (cr.currentStatus ? "Pending approval" : approval.line) + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
+            ? // A pending CR with a current status reads just "Pending"
+              // (2026-11-30, SPM 1A CR-03); the current status has its own line.
+              cr.currentStatus
+              ? "Pending"
+              : approval.line + (cr.approvalStatus ? " — status: " + cr.approvalStatus : "")
             : approval.missing || approval.plain || approval.closed
             ? approval.line
             : "Approved by " + cr.approvedBy + " on " + fmtDate(cr.approvedDate),
