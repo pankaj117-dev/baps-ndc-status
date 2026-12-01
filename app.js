@@ -6855,7 +6855,10 @@
     const nm = p.nextMilestone;
     if (fromStages && nm && nm.name) {
       const sameDay = nm.date && allMilestones.find((m) => m.date === nm.date);
-      if (sameDay) sameDay.name = nm.name;
+      if (sameDay) {
+        sameDay.name = nm.name;
+        if (nm.status) sameDay.status = nm.status;
+      }
       else if (!allMilestones.some((m) => m.name === nm.name) && (!nm.date || nm.date >= todayStr)) {
         // `nextMilestone.status: "in-progress"` (2026-11-23, myMandir 1B)
         // puts an "In progress" pill on this row.
@@ -6868,7 +6871,8 @@
     (p.milestones || []).forEach((m) => {
       if (!m.name || allMilestones.some((row) => row.name === m.name)) return;
       if (m.completedDate) {
-        allMilestones.push({ name: m.name, date: m.completedDate, completed: true });
+        // `completedFrom` (2026-12-01, myMandir 1B) shows a date range.
+        allMilestones.push({ name: m.name, date: m.completedDate, from: m.completedFrom || null, completed: true });
         return;
       }
       if (m.date && m.date < todayStr) return;
@@ -6897,7 +6901,9 @@
               m.completed
                 ? el("span", { class: "milestones-target" }, [
                     el("span", { class: "milestones-target-label" }, ["Completed"]),
-                    el("span", { class: "milestones-date" }, [fmtDateShort(m.date)]),
+                    el("span", { class: "milestones-date" }, [
+                      (m.from && m.from !== m.date ? fmtDateShort(m.from) + " – " : "") + fmtDateShort(m.date),
+                    ]),
                   ])
                 : m.date && m.target
                 ? el("span", { class: "milestones-target" }, [
