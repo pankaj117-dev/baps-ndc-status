@@ -2255,6 +2255,13 @@
     );
   }
 
+  // "0.25 days", "1 day", "2 days"; empty when no estimate is recorded.
+  function crEstimate(cr) {
+    const n = Number(cr && cr.estimatedDays);
+    if (!cr || cr.estimatedDays == null || cr.estimatedDays === "" || !isFinite(n)) return "";
+    return n + (n === 1 ? " day" : " days");
+  }
+
   function crStatusPills(cr, approval) {
     const pill = el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]);
     if (!cr.currentStatus || approval.closed) return pill;
@@ -2293,6 +2300,8 @@
             cr.by ? " · " + cr.by : "",
             // `uatDeploymentDate` (2026-11-24, SPM 1A): planned UAT deployment.
             cr.uatDeploymentDate ? el("span", { class: "cr-row-uat" }, [" · UAT " + fmtDateShort(cr.uatDeploymentDate)]) : null,
+            // `estimatedDays` (2026-12-01, SPM 1A): effort estimate in days.
+            crEstimate(cr) ? el("span", { class: "cr-row-est" }, [" · Est. " + crEstimate(cr)]) : null,
             crAttachments(cr).length
               ? el("span", { class: "cr-row-clip", title: crAttachments(cr).length + " attachment(s)" }, [
                   "📎 " + crAttachments(cr).length,
@@ -7551,6 +7560,7 @@
         ...(cr.uatDeploymentDate
           ? [el("dt", null, ["UAT deployment"]), el("dd", null, [fmtDate(cr.uatDeploymentDate)])]
           : []),
+        ...(crEstimate(cr) ? [el("dt", null, ["Estimated days"]), el("dd", null, [crEstimate(cr)])] : []),
         el("dt", null, ["Action item"]),
         el("dd", { class: "cr-detail-text" }, [cr.actionItem || "—"]),
         el("dt", null, ["Impact"]),
