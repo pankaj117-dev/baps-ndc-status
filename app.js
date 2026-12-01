@@ -2240,7 +2240,11 @@
         pending: false,
       };
     }
-    return { cls: "is-pending", pill: "Pending approval", line: "Pending approval from someone", missing: false, pending: true, status };
+    // `pendingApprovalFrom` (2026-12-01, myMandir 1B CR-101) names who the
+    // approval is waiting on, as a list or a single string.
+    const from = [].concat((cr && cr.pendingApprovalFrom) || []).map((s) => String(s).trim()).filter(Boolean);
+    const who = from.length > 1 ? from.slice(0, -1).join(", ") + " and " + from[from.length - 1] : from[0] || "someone";
+    return { cls: "is-pending", pill: "Pending approval", line: "Pending approval from " + who, missing: false, pending: true, status };
   }
 
   // Attachments are links (Drive, Jira, Confluence...) added through the
