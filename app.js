@@ -2335,7 +2335,13 @@
           null,
           items.map((d) =>
             el("tr", null, [
-              el("td", { class: "wide-log-title-cell" }, [d.decision || "—"]),
+              // `status: "in-progress"` (2026-12-01, myMandir 1B DEC-103) marks
+              // a decision still waiting on an answer with an "In progress" pill.
+              el("td", { class: "wide-log-title-cell" }, [
+                d.status === "in-progress" ? el("span", { class: "pill pill-inprogress" }, ["In progress"]) : null,
+                d.status === "in-progress" ? " " : null,
+                d.decision || "—",
+              ]),
               el("td", null, [d.description || "—"]),
               el("td", null, [d.dateTaken ? fmtDateShort(d.dateTaken) : "—"]),
               el("td", null, [d.by || "—"]),
