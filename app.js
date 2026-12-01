@@ -1177,7 +1177,8 @@
     if (!text || String(text).indexOf("\n") < 0) return null;
     const lines = String(text).split("\n").map((s) => s.trim()).filter(Boolean);
     const parts = lines.map((line) => {
-      const m = /^(Impact|Mitigation):\s*(.*)$/i.exec(line);
+      // "Status:" lines too (2026-12-01, SPM 1A DEP-101).
+      const m = /^(Impact|Mitigation|Status):\s*(.*)$/i.exec(line);
       return m ? { head: m[1], body: m[2] } : null;
     });
     return parts.length && parts.every(Boolean) ? parts : null;
