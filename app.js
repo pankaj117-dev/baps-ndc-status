@@ -6588,12 +6588,26 @@
   function buildNoteRow(n, p) {
     const effective = noteStatus(n);
     const locallyOnly = effective === "resolved" && n.status !== "resolved";
-    return el("div", { class: "note-row " + (effective === "open" ? "is-open" : "is-resolved") }, [
-      el("span", { class: "note-status" }, [effective === "open" ? "OPEN" : "COMPLETED"]),
+    // `workStatus: "In Progress"` (2026-12-01, SPM 1A note-22): an open item
+    // that is being worked on. It still counts as open, but its pill reads
+    // IN PROGRESS (amber), and `progressUpdates` / `nextSteps` (lists of
+    // strings) are shown under the text.
+    const inProgress = effective === "open" && /in[\s-]*progress/i.test(n.workStatus || "");
+    const noteList = (title, items) =>
+      (items || []).filter(Boolean).length
+        ? [el("div", { class: "note-mitigation note-list" }, [
+            el("strong", null, [title]),
+            el("ul", null, items.filter(Boolean).map((t) => el("li", null, [t]))),
+          ])]
+        : [];
+    return el("div", { class: "note-row " + (effective === "open" ? "is-open" : "is-resolved") + (inProgress ? " is-inprogress" : "") }, [
+      el("span", { class: "note-status" }, [inProgress ? "IN PROGRESS" : effective === "open" ? "OPEN" : "COMPLETED"]),
       el("span", { class: "note-text" }, [n.text]),
       ...(n.mitigationImpact
         ? [el("span", { class: "note-mitigation" }, ["Mitigation / impact: " + n.mitigationImpact])]
         : []),
+      ...noteList("Progress update", n.progressUpdates),
+      ...noteList("Next steps", n.nextSteps),
       ...(n.status === "resolved" && n.resolutionNote
         ? [el("span", { class: "note-mitigation" }, ["Resolution: " + n.resolutionNote])]
         : []),

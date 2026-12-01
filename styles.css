@@ -3621,7 +3621,7 @@ body.no-scroll { overflow: hidden; }
 
 .note-row {
   display: grid;
-  grid-template-columns: 74px 1fr auto;
+  grid-template-columns: 92px 1fr auto;
   gap: 12px;
   align-items: baseline;
   background: var(--bg-panel);
@@ -3642,6 +3642,9 @@ body.no-scroll { overflow: hidden; }
 
 .note-row.is-open .note-status { background: var(--red-bg); color: var(--red); }
 .note-row.is-resolved .note-status { background: var(--green-bg); color: var(--green); }
+.note-row.is-inprogress .note-status { background: var(--amber-bg); color: var(--amber); }
+.note-list ul { margin: 4px 0 0; padding-left: 18px; }
+.note-list li + li { margin-top: 2px; }
 
 .note-images {
   grid-column: 2 / -1;
