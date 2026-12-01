@@ -6508,7 +6508,7 @@
       }
       case "stagegate": {
         const stage = p.stageLabel || p.stage || "Unstaged";
-        const target = currentStageTargetDate(p);
+        const target = p.hideStageTarget ? null : currentStageTargetDate(p);
         return stage + (target ? " — target " + fmtDateShort(target) : "");
       }
       case "changedecisions": {
