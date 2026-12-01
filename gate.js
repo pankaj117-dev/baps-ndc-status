@@ -54,18 +54,41 @@
   }
 
   async function loadVault(password) {
+    if (!crypto.subtle) {
+      throw new Error("Open this page at http://127.0.0.1 or http://localhost. A network address such as the computer name cannot unlock the vault.");
+    }
     const names = ["data", "history", "notes", "qa"];
-    const bufs = await Promise.all(
-      names.map(async (name) => {
-        const res = await fetch("vault/" + name + ".bin", { cache: "no-store" });
-        if (!res.ok) throw new Error("Missing vault/" + name + ".bin");
-        return res.arrayBuffer();
-      })
-    );
-    const salt = new Uint8Array(bufs[0]).slice(5, 21);
-    const key = await deriveKey(password, salt);
+    const bufs = [];
+    for (const name of names) {
+      let res;
+      try {
+        res = await fetch("vault/" + name + ".bin", { cache: "no-store" });
+      } catch (e) {
+        throw new Error("Could not read vault/" + name + ".bin. Start the server inside the project folder, then open http://127.0.0.1 and the port it prints.");
+      }
+      if (!res.ok) {
+        throw new Error("vault/" + name + ".bin is missing (" + res.status + "). Pull the latest main and serve this folder, not a copy of index.html.");
+      }
+      bufs.push(await res.arrayBuffer());
+    }
+    const passwordText = password.trim();
+    const keys = new Map();
     const decoded = [];
-    for (const buf of bufs) decoded.push(await decryptBuf(key, buf));
+    for (let i = 0; i < bufs.length; i++) {
+      const salt = new Uint8Array(bufs[i]).slice(5, 21);
+      const saltId = Array.from(salt).join(",");
+      let key = keys.get(saltId);
+      if (!key) {
+        key = await deriveKey(passwordText, salt);
+        keys.set(saltId, key);
+      }
+      try {
+        decoded.push(await decryptBuf(key, bufs[i]));
+      } catch (e) {
+        if (e && e.message && e.message.indexOf("locked file") !== -1) throw e;
+        throw new Error("That password is not right. Capitals matter.");
+      }
+    }
     return decoded;
   }
 
@@ -96,9 +119,9 @@
     const button = form.querySelector("button");
     button.disabled = true;
     unlock(password)
-      .catch(() => {
+      .catch((err) => {
         sessionStorage.removeItem(SESSION);
-        showError("That password is not right.");
+        showError(err && err.message ? err.message : "That password is not right.");
         button.disabled = false;
         input.focus();
       });
