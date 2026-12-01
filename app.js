@@ -2300,6 +2300,8 @@
             cr.by ? " · " + cr.by : "",
             // `uatDeploymentDate` (2026-11-24, SPM 1A): planned UAT deployment.
             cr.uatDeploymentDate ? el("span", { class: "cr-row-uat" }, [" · UAT " + fmtDateShort(cr.uatDeploymentDate)]) : null,
+            // `productionDate` (2026-12-01, SPM 1A): planned production release.
+            cr.productionDate ? el("span", { class: "cr-row-prod" }, [" · Prod " + fmtDateShort(cr.productionDate)]) : null,
             // `estimatedDays` (2026-12-01, SPM 1A): effort estimate in days.
             crEstimate(cr) ? el("span", { class: "cr-row-est" }, [" · Est. " + crEstimate(cr)]) : null,
             crAttachments(cr).length
@@ -7574,6 +7576,7 @@
         ...(cr.uatDeploymentDate
           ? [el("dt", null, ["UAT deployment"]), el("dd", null, [fmtDate(cr.uatDeploymentDate)])]
           : []),
+        ...(cr.productionDate ? [el("dt", null, ["Production"]), el("dd", null, [fmtDate(cr.productionDate)])] : []),
         ...(crEstimate(cr) ? [el("dt", null, ["Estimated days"]), el("dd", null, [crEstimate(cr)])] : []),
         el("dt", null, ["Action item"]),
         el("dd", { class: "cr-detail-text" }, [cr.actionItem || "—"]),
