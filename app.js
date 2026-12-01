@@ -230,8 +230,8 @@
       el("dt", null, ["Open items"]),
       el("dd", null, [
         el("span", { class: "facts-counts" }, [
-          openItemBadge(dependencyCounts(p), "dependency", "dependencies", "detail-deps-section"),
-          openItemBadge(riskCounts(p), "risk", "risks", "detail-risks-section"),
+          openCountBadge(dependencyCounts(p), "dependency", "dependencies", "detail-deps-section"),
+          openCountBadge(riskCounts(p), "risk", "risks", "detail-risks-section"),
           openFollowupBadge(p),
           changeRequestBadge(p),
         ]),
@@ -1152,13 +1152,17 @@
   }
   // Follow-up badge on cards and the detail header: open count only, left
   // out when nothing is open. The Follow-ups tab still lists every item.
-  function openFollowupBadge(p, opts) {
-    const counts = followupCounts(p);
+  // Same open-only count the Summary row uses, so a project never shows
+  // "1 open risk" in one place and "2 risks" in another.
+  function openCountBadge(counts, one, many, section, opts) {
     const open = counts.total - counts.resolved;
     if (open <= 0) return null;
-    const badge = openItemBadge(counts, "follow-up", "follow-ups", "detail-followups-section", opts);
-    badge.textContent = open + " open " + (open === 1 ? "follow-up" : "follow-ups");
+    const badge = openItemBadge(counts, one, many, section, opts);
+    badge.textContent = open + " open " + (open === 1 ? one : many);
     return badge;
+  }
+  function openFollowupBadge(p, opts) {
+    return openCountBadge(followupCounts(p), "follow-up", "follow-ups", "detail-followups-section", opts);
   }
 
   function listOrDash(items) {
@@ -1259,8 +1263,8 @@
             : []),
         ]),
         el("div", { class: "card-badges" }, [
-          openItemBadge(dependencyCounts(p), "dependency", "dependencies", "detail-deps-section", { jump: true }),
-          openItemBadge(riskCounts(p), "risk", "risks", "detail-risks-section", { jump: true }),
+          openCountBadge(dependencyCounts(p), "dependency", "dependencies", "detail-deps-section", { jump: true }),
+          openCountBadge(riskCounts(p), "risk", "risks", "detail-risks-section", { jump: true }),
           openFollowupBadge(p, { jump: true }),
           changeRequestBadge(p, { jump: true }),
           ...(openFastFollowCount(p)

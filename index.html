@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=162">
+<link rel="stylesheet" href="styles.css?v=163">
 <link rel="stylesheet" href="qa.css?v=3">
 <link rel="stylesheet" href="summary.css?v=12">
 </head>
@@ -29,7 +29,10 @@
       <h1>This page is private</h1>
       <p>Enter the shared password to open the dashboard.</p>
       <label class="gate-label" for="gatePassword">Password</label>
-      <input id="gatePassword" type="password" autocomplete="current-password" required>
+      <div class="gate-field">
+        <input id="gatePassword" type="password" autocomplete="current-password" required>
+        <button type="button" id="gateShow" class="gate-show" aria-pressed="false" aria-label="Show password">Show</button>
+      </div>
       <button type="submit" class="gate-submit">Unlock</button>
       <p id="gateError" class="gate-error" hidden></p>
     </form>
@@ -298,6 +301,6 @@
   <script src="app.js?v=243"></script>
   <script src="qa.js?v=4"></script>
   <script src="summary.js?v=10"></script>
-  <script src="gate.js?v=4"></script>
+  <script src="gate.js?v=5"></script>
 </body>
 </html>

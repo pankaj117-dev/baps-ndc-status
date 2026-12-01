@@ -5018,14 +5018,32 @@ body:not(.is-locked) .gate { display: none; }
   color: var(--ink-faint);
   margin-bottom: 6px;
 }
+.gate-field {
+  position: relative;
+  margin-bottom: 14px;
+}
 .gate-card input {
   width: 100%;
   font: 16px var(--font-body);
-  padding: 12px 14px;
+  padding: 12px 72px 12px 14px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  margin-bottom: 14px;
+  background: var(--bg);
+  color: var(--ink);
 }
+.gate-show {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+  padding: 6px 8px;
+}
+.gate-show:hover { color: var(--ink); }
 .gate-submit {
   width: 100%;
   appearance: none;

@@ -25,7 +25,19 @@
   const ITERATIONS = 150000;
   const form = document.getElementById("gateForm");
   const input = document.getElementById("gatePassword");
+  const showBtn = document.getElementById("gateShow");
   const error = document.getElementById("gateError");
+
+  if (showBtn && input) {
+    showBtn.addEventListener("click", () => {
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      showBtn.textContent = showing ? "Show" : "Hide";
+      showBtn.setAttribute("aria-pressed", showing ? "false" : "true");
+      showBtn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      input.focus();
+    });
+  }
 
   function showError(text) {
     error.hidden = false;
