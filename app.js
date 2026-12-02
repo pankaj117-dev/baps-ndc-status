@@ -2171,10 +2171,12 @@
   // in red when it moved. Rows: { stage, plannedStart, actualStart,
   // plannedEnd, actualEnd, delayDays, note }.
   function buildHotfixPlan(plan) {
+    // A value that isn't an ISO date ("Done", "TBD") is shown as written.
+    const show = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDateShort(v) : v);
     const dateCell = (planned, actual) =>
       el("td", null, [
-        el("div", null, [planned ? fmtDateShort(planned) : "—"]),
-        actual && actual !== planned ? el("div", { class: "hotfix-plan-actual" }, [fmtDateShort(actual)]) : null,
+        el("div", null, [planned ? show(planned) : "—"]),
+        actual && actual !== planned ? el("div", { class: "hotfix-plan-actual" }, [show(actual)]) : null,
       ]);
     const wrap = el("div", { class: "hotfix-plan" }, [
       el("h4", { class: "hotfix-plan-title" }, [plan.title || "Hotfix timeline"]),
@@ -7078,6 +7080,11 @@
     // for every stage. The id stays as the Grid tab's jump target.
     const scheduleSection = el("div", { id: "detailScheduleSection" });
     if (p.hotfixPlan && (p.hotfixPlan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(p.hotfixPlan));
+    // `extraPlans` (2026-12-01, GMS 1.4 "CRs timeline"): more tables in the
+    // same layout, one per entry, e.g. change requests planned after go-live.
+    (p.extraPlans || []).forEach((plan) => {
+      if ((plan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(plan));
+    });
     delayPanel.appendChild(scheduleSection);
 
     // Delay Log — narrative companion to the auto-detected shift log
