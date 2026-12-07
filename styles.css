@@ -507,6 +507,8 @@ body {
 /* Wraps the Team filter's label/select/clear-button so the whole group
    can be hidden together (as one unit, keeping the 10px gap consistent)
    on tabs where filtering by team has no effect — see wireTabs(). */
+.global-filter-group[hidden],
+.global-filter-sep[hidden] { display: none !important; }
 .global-filter-group {
   display: inline-flex;
   align-items: center;
@@ -4979,6 +4981,29 @@ dd.is-missing {
 .postrelease-issues .wide-log-full-table td:first-child { width: 55%; }
 .postrelease-issues.is-nested { margin-top: 20px; }
 .postrelease-issues .cr-log-status { white-space: normal; text-align: left; }
+
+/* ---------- Path to green (project view, Current state) ---------- */
+
+.path-green { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.path-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.path-chip.is-plan { background: var(--accent-soft); color: var(--accent); }
+.path-chip.is-accepted { background: var(--amber-bg); color: var(--amber); }
+.path-chip.is-none { background: var(--red-bg); color: var(--red); }
+.path-steps { margin: 0; padding-left: 18px; }
+.path-steps li { margin-bottom: 6px; }
+.path-step-text { display: block; color: var(--ink); }
+.path-step-meta { display: block; font-size: 12px; color: var(--ink-faint); margin-top: 1px; }
+.path-accepted { display: flex; flex-direction: column; gap: 3px; }
+.path-need { font-size: 12px; font-weight: 600; color: var(--amber); }
 
 /* ---------- Password gate ---------- */
 

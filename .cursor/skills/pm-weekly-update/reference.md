@@ -163,6 +163,24 @@ a different, auto-growing array keyed to a specific pipeline stage).
 }
 ```
 
+### `RecoveryPlan` → `recoveryPlan` (upserted by `"action"`)
+How a project that isn't green gets back on track. Shown on the Summary
+row ("Back on track") and the Delays tab. Replaces the free-text
+`Mitigation steps taken` lines on those views once a step is sent.
+```json
+{ "action": "Get UAT sign-off from Aksharbhai", "owner": "Jeet Savani", "due": "2026-12-10", "status": "In progress" }
+```
+`owner` and `due` (`YYYY-MM-DD`) are required. `status` is free text, e.g.
+`Not started`, `In progress`, `Done`. Send the same `action` again to update it.
+
+### `RiskAccepted` → `riskAccepted` (one object, not a list)
+Use when the stakeholders agreed to stay off plan instead of recovering.
+```json
+{ "acceptedBy": "Dharmaketu Swamiji", "date": "2026-10-28", "what": "Open VAPT points on Web and MySeva", "note": "Fix in the next release" }
+```
+`acceptedBy`, `date` (`YYYY-MM-DD`), and `what` are required. Send
+`"RiskAccepted": null` to clear it.
+
 ## Example end-to-end `fields.json`
 
 ```json

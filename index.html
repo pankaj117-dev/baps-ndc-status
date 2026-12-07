@@ -14,9 +14,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=163">
+<link rel="stylesheet" href="styles.css?v=165">
 <link rel="stylesheet" href="qa.css?v=3">
-<link rel="stylesheet" href="summary.css?v=12">
+<link rel="stylesheet" href="summary.css?v=15">
+<link rel="stylesheet" href="delays.css?v=4">
 </head>
 <body class="is-locked">
   <button type="button" id="themeToggle" class="theme-toggle" aria-pressed="false" aria-label="Turn on dark mode">
@@ -54,6 +55,7 @@
       <button class="tab-btn is-active" data-tab="summary" role="tab" aria-selected="true">Summary</button>
       <!-- Program Status stays in the page; the tab is hidden, not removed. -->
       <button class="tab-btn" data-tab="status" role="tab" aria-selected="false" hidden>Program Status</button>
+      <button class="tab-btn" data-tab="delays" role="tab" aria-selected="false">Delays</button>
       <button class="tab-btn" data-tab="grid" role="tab" aria-selected="false">Grid</button>
       <button class="tab-btn" data-tab="hawkeye" role="tab" aria-selected="false">🦅 Hawk-eye</button>
       <button class="tab-btn" data-tab="deps" role="tab" aria-selected="false">Dependencies</button>
@@ -98,6 +100,10 @@
 
     <section id="panel-summary" class="tab-panel is-active">
       <div id="summaryPanel"></div>
+    </section>
+
+    <section id="panel-delays" class="tab-panel">
+      <div id="delaysPanel"></div>
     </section>
 
     <section id="panel-status" class="tab-panel">
@@ -298,9 +304,10 @@
     </div>
   </div>
 
-  <script src="app.js?v=243"></script>
+  <script src="app.js?v=246"></script>
   <script src="qa.js?v=4"></script>
-  <script src="summary.js?v=10"></script>
+  <script src="summary.js?v=12"></script>
+  <script src="delays.js?v=5"></script>
   <script src="gate.js?v=5"></script>
 </body>
 </html>
