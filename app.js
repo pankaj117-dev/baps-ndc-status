@@ -1241,7 +1241,8 @@
     if (!text || String(text).indexOf("\n") < 0) return null;
     const lines = String(text).split("\n").map((s) => s.trim()).filter(Boolean);
     const parts = lines.map((line) => {
-      const m = /^(Impact|Mitigation):\s*(.*)$/i.exec(line);
+      // "Status:" lines too (2026-12-01, SPM 1A DEP-101).
+      const m = /^(Impact|Mitigation|Status):\s*(.*)$/i.exec(line);
       return m ? { head: m[1], body: m[2] } : null;
     });
     return parts.length && parts.every(Boolean) ? parts : null;
@@ -2234,10 +2235,12 @@
   // in red when it moved. Rows: { stage, plannedStart, actualStart,
   // plannedEnd, actualEnd, delayDays, note }.
   function buildHotfixPlan(plan) {
+    // A value that isn't an ISO date ("Done", "TBD") is shown as written.
+    const show = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDateShort(v) : v);
     const dateCell = (planned, actual) =>
       el("td", null, [
-        el("div", null, [planned ? fmtDateShort(planned) : "—"]),
-        actual && actual !== planned ? el("div", { class: "hotfix-plan-actual" }, [fmtDateShort(actual)]) : null,
+        el("div", null, [planned ? show(planned) : "—"]),
+        actual && actual !== planned ? el("div", { class: "hotfix-plan-actual" }, [show(actual)]) : null,
       ]);
     const wrap = el("div", { class: "hotfix-plan" }, [
       el("h4", { class: "hotfix-plan-title" }, [plan.title || "Hotfix timeline"]),
@@ -2304,7 +2307,11 @@
         pending: false,
       };
     }
-    return { cls: "is-pending", pill: "Pending approval", line: "Pending approval from someone", missing: false, pending: true, status };
+    // `pendingApprovalFrom` (2026-12-01, myMandir 1B CR-101) names who the
+    // approval is waiting on, as a list or a single string.
+    const from = [].concat((cr && cr.pendingApprovalFrom) || []).map((s) => String(s).trim()).filter(Boolean);
+    const who = from.length > 1 ? from.slice(0, -1).join(", ") + " and " + from[from.length - 1] : from[0] || "someone";
+    return { cls: "is-pending", pill: "Pending approval", line: "Pending approval from " + who, missing: false, pending: true, status };
   }
 
   // Attachments are links (Drive, Jira, Confluence...) added through the
@@ -2313,6 +2320,13 @@
     return ((cr && cr.attachments) || []).filter(
       (a) => a && typeof a.url === "string" && /^https?:\/\//i.test(a.url.trim())
     );
+  }
+
+  // "0.25 days", "1 day", "2 days"; empty when no estimate is recorded.
+  function crEstimate(cr) {
+    const n = Number(cr && cr.estimatedDays);
+    if (!cr || cr.estimatedDays == null || cr.estimatedDays === "" || !isFinite(n)) return "";
+    return n + (n === 1 ? " day" : " days");
   }
 
   function crStatusPills(cr, approval) {
@@ -2353,6 +2367,10 @@
             cr.by ? " · " + cr.by : "",
             // `uatDeploymentDate` (2026-11-24, SPM 1A): planned UAT deployment.
             cr.uatDeploymentDate ? el("span", { class: "cr-row-uat" }, [" · UAT " + fmtDateShort(cr.uatDeploymentDate)]) : null,
+            // `productionDate` (2026-12-01, SPM 1A): planned production release.
+            cr.productionDate ? el("span", { class: "cr-row-prod" }, [" · Prod " + fmtDateShort(cr.productionDate)]) : null,
+            // `estimatedDays` (2026-12-01, SPM 1A): effort estimate in days.
+            crEstimate(cr) ? el("span", { class: "cr-row-est" }, [" · Est. " + crEstimate(cr)]) : null,
             crAttachments(cr).length
               ? el("span", { class: "cr-row-clip", title: crAttachments(cr).length + " attachment(s)" }, [
                   "📎 " + crAttachments(cr).length,
@@ -2395,7 +2413,13 @@
           null,
           items.map((d) =>
             el("tr", null, [
-              el("td", { class: "wide-log-title-cell" }, [d.decision || "—"]),
+              // `status: "in-progress"` (2026-12-01, myMandir 1B DEC-103) marks
+              // a decision still waiting on an answer with an "In progress" pill.
+              el("td", { class: "wide-log-title-cell" }, [
+                d.status === "in-progress" ? el("span", { class: "pill pill-inprogress" }, ["In progress"]) : null,
+                d.status === "in-progress" ? " " : null,
+                d.decision || "—",
+              ]),
               el("td", null, [d.description || "—"]),
               el("td", null, [d.dateTaken ? fmtDateShort(d.dateTaken) : "—"]),
               el("td", null, [d.by || "—"]),
@@ -6635,12 +6659,26 @@
   function buildNoteRow(n, p) {
     const effective = noteStatus(n);
     const locallyOnly = effective === "resolved" && n.status !== "resolved";
-    return el("div", { class: "note-row " + (effective === "open" ? "is-open" : "is-resolved") }, [
-      el("span", { class: "note-status" }, [effective === "open" ? "OPEN" : "COMPLETED"]),
+    // `workStatus: "In Progress"` (2026-12-01, SPM 1A note-22): an open item
+    // that is being worked on. It still counts as open, but its pill reads
+    // IN PROGRESS (amber), and `progressUpdates` / `nextSteps` (lists of
+    // strings) are shown under the text.
+    const inProgress = effective === "open" && /in[\s-]*progress/i.test(n.workStatus || "");
+    const noteList = (title, items) =>
+      (items || []).filter(Boolean).length
+        ? [el("div", { class: "note-mitigation note-list" }, [
+            el("strong", null, [title]),
+            el("ul", null, items.filter(Boolean).map((t) => el("li", null, [t]))),
+          ])]
+        : [];
+    return el("div", { class: "note-row " + (effective === "open" ? "is-open" : "is-resolved") + (inProgress ? " is-inprogress" : "") }, [
+      el("span", { class: "note-status" }, [inProgress ? "IN PROGRESS" : effective === "open" ? "OPEN" : "COMPLETED"]),
       el("span", { class: "note-text" }, [n.text]),
       ...(n.mitigationImpact
         ? [el("span", { class: "note-mitigation" }, ["Mitigation / impact: " + n.mitigationImpact])]
         : []),
+      ...noteList("Progress update", n.progressUpdates),
+      ...noteList("Next steps", n.nextSteps),
       ...(n.status === "resolved" && n.resolutionNote
         ? [el("span", { class: "note-mitigation" }, ["Resolution: " + n.resolutionNote])]
         : []),
@@ -6929,7 +6967,10 @@
     const nm = p.nextMilestone;
     if (fromStages && nm && nm.name) {
       const sameDay = nm.date && allMilestones.find((m) => m.date === nm.date);
-      if (sameDay) sameDay.name = nm.name;
+      if (sameDay) {
+        sameDay.name = nm.name;
+        if (nm.status) sameDay.status = nm.status;
+      }
       else if (!allMilestones.some((m) => m.name === nm.name) && (!nm.date || nm.date >= todayStr)) {
         // `nextMilestone.status: "in-progress"` (2026-11-23, myMandir 1B)
         // puts an "In progress" pill on this row.
@@ -6942,7 +6983,8 @@
     (p.milestones || []).forEach((m) => {
       if (!m.name || allMilestones.some((row) => row.name === m.name)) return;
       if (m.completedDate) {
-        allMilestones.push({ name: m.name, date: m.completedDate, completed: true });
+        // `completedFrom` (2026-12-01, myMandir 1B) shows a date range.
+        allMilestones.push({ name: m.name, date: m.completedDate, from: m.completedFrom || null, completed: true });
         return;
       }
       if (m.date && m.date < todayStr) return;
@@ -6971,7 +7013,9 @@
               m.completed
                 ? el("span", { class: "milestones-target" }, [
                     el("span", { class: "milestones-target-label" }, ["Completed"]),
-                    el("span", { class: "milestones-date" }, [fmtDateShort(m.date)]),
+                    el("span", { class: "milestones-date" }, [
+                      (m.from && m.from !== m.date ? fmtDateShort(m.from) + " – " : "") + fmtDateShort(m.date),
+                    ]),
                   ])
                 : m.date && m.target
                 ? el("span", { class: "milestones-target" }, [
@@ -7110,6 +7154,11 @@
     // for every stage. The id stays as the Grid tab's jump target.
     const scheduleSection = el("div", { id: "detailScheduleSection" });
     if (p.hotfixPlan && (p.hotfixPlan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(p.hotfixPlan));
+    // `extraPlans` (2026-12-01, GMS 1.4 "CRs timeline"): more tables in the
+    // same layout, one per entry, e.g. change requests planned after go-live.
+    (p.extraPlans || []).forEach((plan) => {
+      if ((plan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(plan));
+    });
     delayPanel.appendChild(scheduleSection);
 
     // Delay Log — narrative companion to the auto-detected shift log
@@ -7610,6 +7659,8 @@
         ...(cr.uatDeploymentDate
           ? [el("dt", null, ["UAT deployment"]), el("dd", null, [fmtDate(cr.uatDeploymentDate)])]
           : []),
+        ...(cr.productionDate ? [el("dt", null, ["Production"]), el("dd", null, [fmtDate(cr.productionDate)])] : []),
+        ...(crEstimate(cr) ? [el("dt", null, ["Estimated days"]), el("dd", null, [crEstimate(cr)])] : []),
         el("dt", null, ["Action item"]),
         el("dd", { class: "cr-detail-text" }, [cr.actionItem || "—"]),
         el("dt", null, ["Impact"]),
