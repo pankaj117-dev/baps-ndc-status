@@ -2371,7 +2371,7 @@
                 ),
           ]),
           el("span", { class: "cr-row-meta" }, [
-            cr.submittedDate ? fmtDateShort(cr.submittedDate) : "—",
+            cr.submittedDate ? fmtDateShort(cr.submittedDate) : cr.submittedNote || "—",
             cr.by ? " · " + cr.by : "",
             // `uatDeploymentDate` (2026-11-24, SPM 1A): planned UAT deployment.
             cr.uatDeploymentDate ? el("span", { class: "cr-row-uat" }, [" · UAT " + fmtDateShort(cr.uatDeploymentDate)]) : null,
@@ -7652,7 +7652,7 @@
         el("dt", null, ["Description"]),
         el("dd", { class: "cr-detail-text" }, [cr.description || "—"]),
         el("dt", null, ["Submitted"]),
-        el("dd", null, [(cr.submittedDate ? fmtDate(cr.submittedDate) : "—") + (cr.by ? " · by " + cr.by : "")]),
+        el("dd", null, [(cr.submittedDate ? fmtDate(cr.submittedDate) : cr.submittedNote || "—") + (cr.by ? " · by " + cr.by : "")]),
         el("dt", null, ["Approval"]),
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
