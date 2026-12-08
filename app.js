@@ -2330,10 +2330,17 @@
     return n + (n === 1 ? " day" : " days");
   }
 
+  // Pill colour for a CR's `currentStatus`: "Discussed & Estimated" is
+  // green (2026-12-08, per request); anything else (QA(WIP), Pending
+  // Clarity, ...) stays amber.
+  function crCurrentCls(cr) {
+    return /^discussed\s*&\s*estimated$/i.test(String(cr.currentStatus || "").trim()) ? "is-estimated" : "is-wip";
+  }
+
   function crStatusPills(cr, approval) {
     const pill = el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]);
     if (!cr.currentStatus || approval.closed) return pill;
-    const wip = el("span", { class: "cr-log-status is-wip", title: "Current status" }, [cr.currentStatus]);
+    const wip = el("span", { class: "cr-log-status " + crCurrentCls(cr), title: "Current status" }, [cr.currentStatus]);
     return approval.pending ? el("span", { class: "cr-row-pills" }, [pill, wip]) : wip;
   }
 
@@ -7634,9 +7641,9 @@
           approval.closed
             ? el("span", { class: "cr-log-status is-closed" }, [approval.pill])
             : cr.currentStatus && !approval.pending
-            ? el("span", { class: "cr-log-status is-wip" }, [cr.currentStatus])
+            ? el("span", { class: "cr-log-status " + crCurrentCls(cr) }, [cr.currentStatus])
             : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
-          cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status is-wip cr-detail-pill2" }, [cr.currentStatus]) : null,
+          cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status " + crCurrentCls(cr) + " cr-detail-pill2" }, [cr.currentStatus]) : null,
         ]),
       ])
     );
