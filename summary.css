@@ -360,3 +360,19 @@
   .sum-table td.sum-path { display: block; text-align: left; }
   .sum-table td.sum-path::before { display: block; margin-bottom: 4px; }
 }
+
+/* Weekly update received? (PM column chip + header count) */
+.sum-upd {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.sum-upd.is-sent { background: var(--green-bg); color: var(--green); }
+.sum-upd.is-due { background: var(--amber-bg); color: var(--amber); }
+.sum-sent-count.has-due { color: var(--amber); font-weight: 600; }

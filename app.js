@@ -499,7 +499,6 @@
   /* ---------------- Header ---------------- */
 
   function renderHeader() {
-    document.getElementById("asOf").textContent = "As of " + fmtDate(DATA.asOf);
     const d = new Date(DATA.lastUpdated);
     document.getElementById("lastUpdated").textContent =
       "Data last updated " + d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

@@ -85,6 +85,21 @@
     return rows;
   }
 
+  // Today's date in local time as YYYY-MM-DD.
+  function todayLocalIso() {
+    return new Date().toLocaleDateString("en-CA");
+  }
+
+  // "Sent dd-Mon" when this week's update has arrived, else "Not yet".
+  // Uses `updateReceivedOn`, which the weekly update script stamps.
+  function updateChip(p) {
+    const thisWeekStart = window.NDC ? window.NDC.weekStartMonday(todayLocalIso()) : "";
+    if (p.updateReceivedOn && thisWeekStart && p.updateReceivedOn >= thisWeekStart) {
+      return '<span class="sum-upd is-sent" title="Weekly update received for week of ' + esc(thisWeekStart) + '">Sent ' + esc(fmt(p.updateReceivedOn)) + "</span>";
+    }
+    return '<span class="sum-upd is-due" title="No weekly update received yet this week">Not yet</span>';
+  }
+
   function notesCell(r) {
     const reason = String(r.p.statusChangeReason || "").trim();
     const needsReason = (r.current && r.current !== "green") || (r.last && r.current && r.last !== r.current);
@@ -191,7 +206,7 @@
               '<span class="sum-pct">' + pct + "%</span></div>" +
               (badges ? '<div class="sum-badges">' + badges + "</div>" : "") +
               "</td>" +
-            '<td class="sum-pm" data-label="PM">' + esc(r.p.owner || "—") + "</td>" +
+            '<td class="sum-pm" data-label="PM">' + esc(r.p.owner || "—") + updateChip(r.p) + "</td>" +
             (r.last ? stateCell(r.last, "Snapshot " + fmt(r.snapAsOf), "Last week") : '<td class="sum-state sum-state-none" data-label="Last week" title="No snapshot from last week">—</td>') +
             stateCell(r.current, "Effective status, as on the cards", "This week") +
             notesCell(r) +
@@ -204,10 +219,14 @@
       : '<tr><td colspan="' + cols + '" class="sum-empty">No active projects match the current filter.</td></tr>';
 
     const gaps = (body.match(/class="sum-missing(-line)?"/g) || []).length;
+    const thisWeekStart = NDC.weekStartMonday(todayLocalIso());
+    const sentCount = rows.filter((r) => r.p.updateReceivedOn && r.p.updateReceivedOn >= thisWeekStart).length;
+    const dueCount = rows.length - sentCount;
     const lastWeek = rows.map((r) => r.snapAsOf).filter(Boolean).sort().pop();
     const sub =
       "As of " + fmt(data.asOf) +
       (lastWeek ? " · Last State = week of " + fmt(NDC.weekStartMonday(lastWeek)) : " · No earlier week in history yet") +
+      " · " + '<span class="sum-sent-count' + (dueCount ? " has-due" : "") + '">' + sentCount + " of " + rows.length + " updates in this week" + (dueCount ? " · " + dueCount + " still to send" : "") + "</span>" +
       (gaps ? ' · <span class="sum-gap-count">⚠ ' + gaps + " item" + (gaps === 1 ? "" : "s") + " for PMs to update</span>" : "");
 
     root.innerHTML =

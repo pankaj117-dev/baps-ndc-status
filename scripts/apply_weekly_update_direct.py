@@ -347,6 +347,8 @@ def main():
 
     apply_weekly_update(project, fields)
     project["statusChangeReason"] = reason if status_changed else ""
+    # Date this project's update arrived; the Summary's "Sent / Not yet" uses it.
+    project["updateReceivedOn"] = as_of
 
     extended_changed = apply_extended_fields(project, fields)
 
