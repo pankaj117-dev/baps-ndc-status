@@ -27,6 +27,27 @@
     return "green";
   }
 
+  // How a project that isn't green gets back on track, or who accepted the
+  // risk of staying off it. `recoveryPlan` steps carry an owner and due
+  // date; `delayMitigation` lines are the older free-text steps.
+  // A step with `noDue: true` (2026-12-08, SSO V2) has no due date by
+  // design, so it isn't flagged as missing one.
+  // Summary and Delays both read this so they always show the same thing.
+  function recoveryInfo(p) {
+    const plan = (p.recoveryPlan || []).filter((a) => a && a.action);
+    const steps = plan.length
+      ? plan.map((a) => ({ action: a.action, owner: a.owner || "", due: a.due || "", status: a.status || "", noDue: !!a.noDue }))
+      : (p.delayMitigation || []).filter(Boolean).map((t) => ({ action: t, owner: "", due: "", status: "", noDue: false }));
+    const acc = p.riskAccepted && p.riskAccepted.acceptedBy ? p.riskAccepted : null;
+    return {
+      steps,
+      structured: plan.length > 0,
+      accepted: acc ? { by: acc.acceptedBy, date: acc.date || "", what: acc.what || "", note: acc.note || "" } : null,
+      tradeoffs: p.delayTradeoffs || "",
+      note: p.recoveryNote || "",
+    };
+  }
+
   function isBehindSchedule(p) {
     if ((p.delayDays || 0) > 0) return true;
     const owner = p.behindSchedule != null ? p : DATA && (DATA.projects || []).find((x) => x.id === p.id);
@@ -203,6 +224,49 @@
     return p.scheduleScope ? base + " (" + p.scheduleScope + ")" : base;
   }
 
+  // Same content as the Summary's Path to green column, with room for every
+  // step: an accepted risk, or each recovery step with its owner and due date.
+  function buildPathToGreen(p) {
+    const info = recoveryInfo(p);
+    const need = (text) => el("span", { class: "path-need" }, ["⚠ " + text]);
+    const box = el("div", { class: "path-green" });
+    if (info.accepted) {
+      const a = info.accepted;
+      box.appendChild(
+        el("div", { class: "path-accepted" }, [
+          el("span", { class: "path-chip is-accepted" }, ["Risk accepted"]),
+          el("span", { class: "path-step-text" }, [a.what || "Staying off plan"]),
+          el("span", { class: "path-step-meta" }, [a.by + (a.date ? " · " + fmtDateShort(a.date) : "") + (a.note ? " · " + a.note : "")]),
+        ])
+      );
+    }
+    if (info.steps.length) {
+      box.appendChild(el("span", { class: "path-chip is-plan" }, ["Plan · " + info.steps.length + " step" + (info.steps.length === 1 ? "" : "s")]));
+      box.appendChild(
+        el(
+          "ol",
+          { class: "path-steps" },
+          info.steps.map((s) =>
+            el("li", null, [
+              el("span", { class: "path-step-text" }, [s.action]),
+              el("span", { class: "path-step-meta" }, [
+                s.owner ? s.owner : need("Owner"),
+                s.noDue ? "" : " · ",
+                s.noDue ? "" : s.due ? "due " + fmtDateShort(s.due) : need("Due date"),
+                s.status ? " · " + s.status : "",
+              ]),
+            ])
+          )
+        )
+      );
+    }
+    if (!info.accepted && !info.steps.length) {
+      box.appendChild(el("span", { class: "path-chip is-none" }, ["No plan"]));
+      box.appendChild(need("Add recovery steps with an owner and due date, or who accepted the risk"));
+    }
+    return box;
+  }
+
   function buildProgressFactsList(p) {
     const isLate = p.delayDays > 0;
     return el("dl", { class: "card-facts detail-facts" }, [
@@ -244,6 +308,7 @@
             ]),
           ]
         : []),
+      ...(effectiveStatus(p) !== "green" ? [el("dt", null, ["Path to green"]), el("dd", null, [buildPathToGreen(p)])] : []),
       ...((p.timeSavedDays || 0) > 0
         ? [
             el("dt", null, ["Time saved"]),
@@ -436,7 +501,6 @@
   /* ---------------- Header ---------------- */
 
   function renderHeader() {
-    document.getElementById("asOf").textContent = "As of " + fmtDate(DATA.asOf);
     const d = new Date(DATA.lastUpdated);
     document.getElementById("lastUpdated").textContent =
       "Data last updated " + d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -522,6 +586,7 @@
     check: tabIcon('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M8 13l3 3 5-6"/>'),
     chat: tabIcon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>'),
     steps: tabIcon('<path d="M4 6h6"/><path d="M8 12h8"/><path d="M12 18h8"/>'),
+    hourglass: tabIcon('<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3c0 5 10 5 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 5-10 9s10 4 10 9"/>'),
   };
 
   const PIPELINE_STAGES = [
@@ -2602,8 +2667,10 @@
   // with its own KPI counts.
   // "QA Sign-off" (2026-11-24, EMM: bug deployed on production and signed
   // off by QA) counts as finished, alongside "Done".
+  // "Production" (2026-12-08, EMM: bug fix live in production) also counts
+  // as finished and shows in green.
   function isFeatureDone(f) {
-    return f.status === "Done" || f.status === "QA Sign-off";
+    return f.status === "Done" || f.status === "QA Sign-off" || f.status === "Production";
   }
   function isBugFeatureItem(f) {
     return /bug/i.test(f.type || "");
@@ -6524,6 +6591,8 @@
           el("span", { class: "progress-pct" }, [p.progress + "%"]),
         ]);
       }
+      case "delays":
+        return window.NDCDelays ? window.NDCDelays.teaser(p) : "";
       case "delay": {
         const isLateP = (p.delayDays || 0) > 0;
         const count = (p.delayItemLog || []).length + (p.delayLog || []).length;
@@ -6682,6 +6751,7 @@
     // functional, so it's just this one array to reorder.
     const DETAIL_TABS = [
       { id: "schedule", label: "Current state", icon: "gauge" },
+      { id: "delays", label: "Delays", icon: "hourglass" },
       { id: "delay", label: "Timeline", icon: "clock" },
       { id: "weekoverweek", label: "Week over week", icon: "trend" },
       { id: "changedecisions", label: "Change requests", icon: "swap" },
@@ -6700,7 +6770,14 @@
     const changeDecisionsPanel = el("div", { class: "detail-tab-panel", "data-tab": "changedecisions" });
     const delayPanel = el("div", { class: "detail-tab-panel", "data-tab": "delay" });
     const featuresPanel = el("div", { class: "detail-tab-panel", "data-tab": "features" });
+    const delaysPanel = el("div", { class: "detail-tab-panel", "data-tab": "delays", id: "detail-delays-section" });
+    if (window.NDCDelays) {
+      delaysPanel.innerHTML = window.NDCDelays.projectHtml(p);
+    } else {
+      delaysPanel.appendChild(el("p", { class: "empty-note" }, ["Delay details are still loading."]));
+    }
     const PANELS_BY_TAB = {
+      delays: delaysPanel,
       depsrisks: depsRisksPanel,
       weekoverweek: weekOverWeekPanel,
       schedule: schedulePanel,
@@ -7475,6 +7552,7 @@
   // no-op, so the tab switch has to happen first).
   const DETAIL_SECTION_TAB_MAP = {
     "stage-gate-timeline-section": "delay",
+    "detail-delays-section": "delays",
     "detail-deps-section": "depsrisks",
     "detail-risks-section": "depsrisks",
     "detail-escalations-section": "depsrisks",
@@ -8496,6 +8574,10 @@
       weekStartMonday,
       openProjectDetail,
       summaryBadges,
+      openStageDetail,
+      recoveryInfo,
+      businessDaysBetweenIso,
+      pipelineStages: PIPELINE_STAGES.slice(),
     };
     notifyExtraTabs();
   }

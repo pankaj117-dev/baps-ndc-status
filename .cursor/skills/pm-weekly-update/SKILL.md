@@ -116,6 +116,17 @@ on the Program Status tab.
    schedule, stale delay values mislead the dashboard).
    - If delay > 0: ask **Delay note**, **Impact of delay**, **Mitigation
      steps taken** (one per line), **Trade-off conversations**.
+   - If the status is Amber, Red, or Non-Recoverable: ask how it gets back
+     on track, or whether someone accepted the risk instead. The Summary
+     tab shows this under "What changed" for every project that isn't
+     green, and flags it when both are missing.
+     - **Back on track**: each step with an **owner** and a **due date**
+       → `RecoveryPlan` (see reference.md). The script refuses a step
+       without both. Ask, don't guess.
+     - **Risk accepted**: **who** accepted it, **when**, and **what** they
+       accepted (e.g. "Go-live moves to 27-Nov" or "Open VAPT points") →
+       `RiskAccepted`. Send `"RiskAccepted": null` to clear it once the
+       project is back on plan.
    - If they mention pulling time back IN this week: ask **Time saved
      this week (days)** and **What did the team do to save that time?**
      (one per line, required if time saved > 0).

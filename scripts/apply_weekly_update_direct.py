@@ -28,6 +28,8 @@ risks/dependencies textareas above:
     "Features"        -> [{sprint, type, feature, status, notes, plannedDate, actualDate, delayReason}]  (upsert by sprint+feature)
     "Milestones"      -> [{name, date, status, progress?}]       (upsert by "name")
     "DelayItemLog"    -> [{id?, delayedItem, description, reportedDate, impactedPhase, impact, rootCause, responsible, actionItem, actionTaken, status, closureRemarks}]
+    "RecoveryPlan"    -> [{action, owner, due, status?}]  (upsert by "action"; owner and due YYYY-MM-DD required)
+    "RiskAccepted"    -> {acceptedBy, date, what, note?}  (who accepted staying off plan; null clears it)
 
 Any of the six may be omitted or an empty list — same "blank = unchanged"
 rule as every other weekly field. Entries WITH an "id" that already
@@ -216,7 +218,44 @@ def apply_extended_fields(project, fields):
         if n:
             changed.append(f"{n} features")
 
+    rp = fields.get("RecoveryPlan")
+    if rp:
+        n = upsert_by_key(project, "recoveryPlan", rp, ("action",))
+        if n:
+            changed.append(f"{n} recoveryPlan")
+
+    if "RiskAccepted" in fields:
+        ra = fields.get("RiskAccepted")
+        if ra:
+            project["riskAccepted"] = {k: ra.get(k, "") for k in ("acceptedBy", "date", "what", "note")}
+            changed.append("riskAccepted")
+        elif project.pop("riskAccepted", None) is not None:
+            changed.append("riskAccepted cleared")
+
     return changed
+
+
+def check_recovery(fields):
+    """Recovery steps need an owner and a due date; an accepted risk needs who and when."""
+    problems = []
+    for step in fields.get("RecoveryPlan") or []:
+        name = step.get("action") or "(no action text)"
+        if not str(step.get("action") or "").strip():
+            problems.append("a RecoveryPlan step has no 'action'")
+            continue
+        if not str(step.get("owner") or "").strip():
+            problems.append(f"RecoveryPlan '{name}' has no 'owner'")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(step.get("due") or "")):
+            problems.append(f"RecoveryPlan '{name}' needs 'due' as YYYY-MM-DD")
+    ra = fields.get("RiskAccepted")
+    if ra:
+        if not str(ra.get("acceptedBy") or "").strip():
+            problems.append("RiskAccepted has no 'acceptedBy'")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(ra.get("date") or "")):
+            problems.append("RiskAccepted needs 'date' as YYYY-MM-DD")
+        if not str(ra.get("what") or "").strip():
+            problems.append("RiskAccepted has no 'what' (which risk or delay was accepted)")
+    return problems
 
 
 def main():
@@ -283,6 +322,15 @@ def main():
         )
         sys.exit(2)
 
+    recovery_problems = check_recovery(fields)
+    if recovery_problems:
+        print(
+            "error: recovery plan problems.\n  - " + "\n  - ".join(recovery_problems)
+            + "\nAsk the PM for the missing details and retry. Do not guess owners, dates, or who accepted a risk.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+
     if args.dry_run:
         print(f"dry-run OK: would apply weekly update for '{project['name']}' (as of {as_of})")
         if status_changed:
@@ -290,13 +338,17 @@ def main():
         for json_key, field_key, _, _ in EXTENDED_LOG_FIELDS:
             if fields.get(json_key):
                 print(f"  {field_key}: {len(fields[json_key])} entr{'y' if len(fields[json_key]) == 1 else 'ies'} to upsert")
-        for json_key, field_key in (("GoLiveChecklist", "goLiveChecklist"), ("Milestones", "milestones"), ("Features", "features")):
+        if fields.get("RiskAccepted"):
+            print(f"  riskAccepted: by {fields['RiskAccepted'].get('acceptedBy')} on {fields['RiskAccepted'].get('date')}")
+        for json_key, field_key in (("GoLiveChecklist", "goLiveChecklist"), ("Milestones", "milestones"), ("Features", "features"), ("RecoveryPlan", "recoveryPlan")):
             if fields.get(json_key):
                 print(f"  {field_key}: {len(fields[json_key])} entr{'y' if len(fields[json_key]) == 1 else 'ies'} to upsert")
         sys.exit(0)
 
     apply_weekly_update(project, fields)
     project["statusChangeReason"] = reason if status_changed else ""
+    # Date this project's update arrived; the Summary's "Sent / Not yet" uses it.
+    project["updateReceivedOn"] = as_of
 
     extended_changed = apply_extended_fields(project, fields)
 

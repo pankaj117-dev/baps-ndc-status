@@ -85,11 +85,63 @@
     return rows;
   }
 
+  // Today's date in local time as YYYY-MM-DD.
+  function todayLocalIso() {
+    return new Date().toLocaleDateString("en-CA");
+  }
+
+  // "Sent dd-Mon" when this week's update has arrived, else "Not yet".
+  // Uses `updateReceivedOn`, which the weekly update script stamps.
+  function updateChip(p) {
+    const thisWeekStart = window.NDC ? window.NDC.weekStartMonday(todayLocalIso()) : "";
+    if (p.updateReceivedOn && thisWeekStart && p.updateReceivedOn >= thisWeekStart) {
+      return '<span class="sum-upd is-sent" title="Weekly update received for week of ' + esc(thisWeekStart) + '">Sent ' + esc(fmt(p.updateReceivedOn)) + "</span>";
+    }
+    return '<span class="sum-upd is-due" title="No weekly update received yet this week">Not yet</span>';
+  }
+
   function notesCell(r) {
     const reason = String(r.p.statusChangeReason || "").trim();
     const needsReason = (r.current && r.current !== "green") || (r.last && r.current && r.last !== r.current);
     if (reason) return '<td class="sum-notes" data-label="What changed">' + esc(reason).replace(/\n/g, "<br>") + "</td>";
     return '<td class="sum-notes" data-label="What changed">' + (needsReason ? missing("Reason missing", "Reason for status change") : "-") + "</td>";
+  }
+
+  // Path to green: every project that isn't green shows how it gets back
+  // on track, or who accepted the risk. One chip, the first step, and one
+  // line naming what the PM still has to add.
+  function pathCell(NDC, r) {
+    const open = '<td class="sum-path" data-label="Path to green">';
+    if (!r.current || r.current === "green" || !NDC.recoveryInfo) return open + '<span class="sum-path-ok">On track</span></td>';
+    const info = NDC.recoveryInfo(r.p);
+    if (info.accepted) {
+      const a = info.accepted;
+      return (
+        open + '<span class="sum-path-chip is-accepted">Risk accepted</span>' +
+        '<span class="sum-path-text">' + esc(a.what || "Staying off plan") + "</span>" +
+        '<span class="sum-path-meta">' + esc(a.by) + (a.date ? " · " + fmt(a.date) : "") + "</span></td>"
+      );
+    }
+    if (!info.steps.length) {
+      return (
+        open + '<span class="sum-path-chip is-none">No plan</span>' +
+        '<span class="sum-missing-line" title="PM to update: ' + esc(FORM) + ' → Recovery plan, or Risk accepted">⚠ Add recovery steps, or who accepted the risk</span></td>'
+      );
+    }
+    const first = info.steps[0];
+    const more = info.steps.length - 1;
+    const gaps = [];
+    if (info.steps.some((s) => !s.owner)) gaps.push("owner");
+    if (info.steps.some((s) => !s.due && !s.noDue)) gaps.push("due date");
+    const meta = gaps.length
+      ? '<span class="sum-missing-line" title="PM to update: ' + esc(FORM) + ' → Recovery plan">⚠ Needs ' + gaps.join(" and ") + "</span>"
+      : '<span class="sum-path-meta">' + esc(first.owner) + (first.due ? " · due " + fmt(first.due) : "") + (first.status ? " · " + esc(first.status) : "") + "</span>";
+    return (
+      open + '<span class="sum-path-chip is-plan">Plan · ' + info.steps.length + " step" + (info.steps.length === 1 ? "" : "s") + "</span>" +
+      '<span class="sum-path-text" title="' + esc(info.steps.map((s) => s.action).join("\n")) + '">' + esc(first.action) + "</span>" +
+      (more ? '<span class="sum-path-more">+' + more + " more</span>" : "") +
+      meta + "</td>"
+    );
   }
 
   function goLiveCell(p) {
@@ -136,7 +188,7 @@
       if (r.current === "red" || r.current === "black") counts.red++;
       else if (r.current in counts) counts[r.current]++;
     });
-    const cols = 8;
+    const cols = 9;
     const body = rows.length
       ? rows.map((r, i) => {
           const pct = Math.max(0, Math.min(100, Number(r.p.progress) || 0));
@@ -154,10 +206,11 @@
               '<span class="sum-pct">' + pct + "%</span></div>" +
               (badges ? '<div class="sum-badges">' + badges + "</div>" : "") +
               "</td>" +
-            '<td class="sum-pm" data-label="PM">' + esc(r.p.owner || "—") + "</td>" +
+            '<td class="sum-pm" data-label="PM">' + esc(r.p.owner || "—") + updateChip(r.p) + "</td>" +
             (r.last ? stateCell(r.last, "Snapshot " + fmt(r.snapAsOf), "Last week") : '<td class="sum-state sum-state-none" data-label="Last week" title="No snapshot from last week">—</td>') +
             stateCell(r.current, "Effective status, as on the cards", "This week") +
             notesCell(r) +
+            pathCell(NDC, r) +
             goLiveCell(r.p) +
             stageCell(r.p) +
             "</tr>"
@@ -165,11 +218,15 @@
         }).join("")
       : '<tr><td colspan="' + cols + '" class="sum-empty">No active projects match the current filter.</td></tr>';
 
-    const gaps = (body.match(/class="sum-missing"/g) || []).length;
+    const gaps = (body.match(/class="sum-missing(-line)?"/g) || []).length;
+    const thisWeekStart = NDC.weekStartMonday(todayLocalIso());
+    const sentCount = rows.filter((r) => r.p.updateReceivedOn && r.p.updateReceivedOn >= thisWeekStart).length;
+    const dueCount = rows.length - sentCount;
     const lastWeek = rows.map((r) => r.snapAsOf).filter(Boolean).sort().pop();
     const sub =
       "As of " + fmt(data.asOf) +
       (lastWeek ? " · Last State = week of " + fmt(NDC.weekStartMonday(lastWeek)) : " · No earlier week in history yet") +
+      " · " + '<span class="sum-sent-count' + (dueCount ? " has-due" : "") + '">' + sentCount + " of " + rows.length + " updates in this week" + (dueCount ? " · " + dueCount + " still to send" : "") + "</span>" +
       (gaps ? ' · <span class="sum-gap-count">⚠ ' + gaps + " item" + (gaps === 1 ? "" : "s") + " for PMs to update</span>" : "");
 
     root.innerHTML =
@@ -186,6 +243,7 @@
       '<th class="sum-state">Last week<span class="sum-th-sub">prior status</span></th>' +
       '<th class="sum-state">This week<span class="sum-th-sub">current status</span></th>' +
       '<th class="sum-notes">What changed</th>' +
+      '<th class="sum-path">Path to green<span class="sum-th-sub">plan or accepted risk</span></th>' +
       '<th class="sum-golive">Go-live<span class="sum-th-sub">hypercare end</span></th>' +
       '<th class="sum-stage">Stage</th>' +
       "</tr></thead><tbody>" + body + "</tbody></table></div>" +
