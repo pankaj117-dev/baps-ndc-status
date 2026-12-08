@@ -171,6 +171,9 @@
 }
 .dl-project p { margin: 0; font-size: 13.5px; color: var(--ink); line-height: 1.45; }
 .dl-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; }
+.dl-project .dl-sec-title { margin-top: 10px; font-weight: 600; }
+.dl-sec-list { margin: 4px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+.dl-sec-list li + li { margin-top: 6px; }
 .dl-recover {
   background: var(--bg);
   border: 1px solid var(--line);

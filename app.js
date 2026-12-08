@@ -30,12 +30,14 @@
   // How a project that isn't green gets back on track, or who accepted the
   // risk of staying off it. `recoveryPlan` steps carry an owner and due
   // date; `delayMitigation` lines are the older free-text steps.
+  // A step with `noDue: true` (2026-12-08, SSO V2) has no due date by
+  // design, so it isn't flagged as missing one.
   // Summary and Delays both read this so they always show the same thing.
   function recoveryInfo(p) {
     const plan = (p.recoveryPlan || []).filter((a) => a && a.action);
     const steps = plan.length
-      ? plan.map((a) => ({ action: a.action, owner: a.owner || "", due: a.due || "", status: a.status || "" }))
-      : (p.delayMitigation || []).filter(Boolean).map((t) => ({ action: t, owner: "", due: "", status: "" }));
+      ? plan.map((a) => ({ action: a.action, owner: a.owner || "", due: a.due || "", status: a.status || "", noDue: !!a.noDue }))
+      : (p.delayMitigation || []).filter(Boolean).map((t) => ({ action: t, owner: "", due: "", status: "", noDue: false }));
     const acc = p.riskAccepted && p.riskAccepted.acceptedBy ? p.riskAccepted : null;
     return {
       steps,
@@ -249,8 +251,8 @@
               el("span", { class: "path-step-text" }, [s.action]),
               el("span", { class: "path-step-meta" }, [
                 s.owner ? s.owner : need("Owner"),
-                " · ",
-                s.due ? "due " + fmtDateShort(s.due) : need("Due date"),
+                s.noDue ? "" : " · ",
+                s.noDue ? "" : s.due ? "due " + fmtDateShort(s.due) : need("Due date"),
                 s.status ? " · " + s.status : "",
               ]),
             ])

@@ -132,10 +132,10 @@
     const more = info.steps.length - 1;
     const gaps = [];
     if (info.steps.some((s) => !s.owner)) gaps.push("owner");
-    if (info.steps.some((s) => !s.due)) gaps.push("due date");
+    if (info.steps.some((s) => !s.due && !s.noDue)) gaps.push("due date");
     const meta = gaps.length
       ? '<span class="sum-missing-line" title="PM to update: ' + esc(FORM) + ' → Recovery plan">⚠ Needs ' + gaps.join(" and ") + "</span>"
-      : '<span class="sum-path-meta">' + esc(first.owner) + " · due " + fmt(first.due) + (first.status ? " · " + esc(first.status) : "") + "</span>";
+      : '<span class="sum-path-meta">' + esc(first.owner) + (first.due ? " · due " + fmt(first.due) : "") + (first.status ? " · " + esc(first.status) : "") + "</span>";
     return (
       open + '<span class="sum-path-chip is-plan">Plan · ' + info.steps.length + " step" + (info.steps.length === 1 ? "" : "s") + "</span>" +
       '<span class="sum-path-text" title="' + esc(info.steps.map((s) => s.action).join("\n")) + '">' + esc(first.action) + "</span>" +
