@@ -2665,8 +2665,10 @@
   // with its own KPI counts.
   // "QA Sign-off" (2026-11-24, EMM: bug deployed on production and signed
   // off by QA) counts as finished, alongside "Done".
+  // "Production" (2026-12-08, EMM: bug fix live in production) also counts
+  // as finished and shows in green.
   function isFeatureDone(f) {
-    return f.status === "Done" || f.status === "QA Sign-off";
+    return f.status === "Done" || f.status === "QA Sign-off" || f.status === "Production";
   }
   function isBugFeatureItem(f) {
     return /bug/i.test(f.type || "");
