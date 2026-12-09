@@ -109,7 +109,13 @@
 
   // Cause for one stage slip: a logged delayItemLog category wins, then
   // VAPT for VAPT stages, then what the project's own delay text points to.
+  // `stageCauses` (2026-12-08, GMS 1.4) lets a PM confirm a stage's cause
+  // directly: { "<stage key>": { category: "<cause id or label>", reason } }.
   function causeForSlip(p, slip, logged) {
+    const confirmed = (p.stageCauses || {})[slip.stage];
+    if (confirmed && causeFromLabel(confirmed.category)) {
+      return { cause: causeFromLabel(confirmed.category), suggested: false, reason: confirmed.reason || "" };
+    }
     const hit = logged.find((d) => d.category && (d.impactedPhase || "").toLowerCase().indexOf(String(slip.stage).toLowerCase()) !== -1);
     if (hit && causeFromLabel(hit.category)) return { cause: causeFromLabel(hit.category), suggested: false };
     if (slip.column === "VAPT" && /vapt/i.test(slip.stage)) return { cause: CAUSE_BY_ID.security, suggested: true };
@@ -283,7 +289,7 @@
       .map(
         (s) =>
           "<tr><td>" + esc(s.stage) + "</td><td>" + fmt(s.plannedEnd) + "</td><td>" + fmt(s.nowEnd) + '</td><td class="dl-num">+' + s.days + "</td><td>" +
-          (s.cause ? esc(s.cause.label) + (s.suggested ? ' <span class="dl-suggested">suggested</span>' : "") : missing("Cause")) +
+          (s.cause ? esc(s.cause.label) + (s.reason ? " — " + esc(s.reason) : "") + (s.suggested ? ' <span class="dl-suggested">suggested</span>' : "") : missing("Cause")) +
           "</td></tr>"
       )
       .join("");
