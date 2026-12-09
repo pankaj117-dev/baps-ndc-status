@@ -86,9 +86,13 @@
       .map((stage) => {
         const sp = plan[stage] || {};
         if (!sp.initialEnd || !sp.latestEnd || sp.latestEnd <= sp.initialEnd) return null;
-        const days = NDC.businessDaysBetweenIso(sp.initialEnd, sp.latestEnd);
+        // `delayDays` (2026-12-08, myBKY 2A): the PM's reported slip in weekdays,
+        // when it differs from the count between the two dates.
+        const days = sp.delayDays > 0 ? sp.delayDays : NDC.businessDaysBetweenIso(sp.initialEnd, sp.latestEnd);
         if (days <= 0) return null;
-        return { stage, column: columnFor(stage), plannedEnd: sp.initialEnd, nowEnd: sp.latestEnd, days };
+        // `delayCause` (2026-12-08, myBKY 2A): the PM's own cause text for this
+        // slip, shown in the Cause / impact column instead of a suggested cause.
+        return { stage, column: columnFor(stage), plannedEnd: sp.initialEnd, nowEnd: sp.latestEnd, days, note: sp.delayCause || "" };
       })
       .filter(Boolean);
   }
@@ -289,7 +293,7 @@
       .map(
         (s) =>
           "<tr><td>" + esc(s.stage) + "</td><td>" + fmt(s.plannedEnd) + "</td><td>" + fmt(s.nowEnd) + '</td><td class="dl-num">+' + s.days + "</td><td>" +
-          (s.cause ? esc(s.cause.label) + (s.reason ? " — " + esc(s.reason) : "") + (s.suggested ? ' <span class="dl-suggested">suggested</span>' : "") : missing("Cause")) +
+          (s.note ? esc(s.note) : s.cause ? esc(s.cause.label) + (s.reason ? " — " + esc(s.reason) : "") + (s.suggested ? ' <span class="dl-suggested">suggested</span>' : "") : missing("Cause")) +
           "</td></tr>"
       )
       .join("");
