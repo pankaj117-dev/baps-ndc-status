@@ -2243,9 +2243,14 @@
         el("div", null, [planned ? show(planned) : "—"]),
         actual && actual !== planned ? el("div", { class: "hotfix-plan-actual" }, [show(actual)]) : null,
       ]);
-    const wrap = el("div", { class: "hotfix-plan" }, [
-      el("h4", { class: "hotfix-plan-title" }, [plan.title || "Hotfix timeline"]),
-    ]);
+    // `collapsed: true` (2026-12-08) folds a finished timeline behind its
+    // title; click the title to open it.
+    const title = plan.title || "Hotfix timeline";
+    const wrap = plan.collapsed
+      ? el("details", { class: "hotfix-plan is-collapsible" }, [
+          el("summary", { class: "hotfix-plan-title" }, [title]),
+        ])
+      : el("div", { class: "hotfix-plan" }, [el("h4", { class: "hotfix-plan-title" }, [title])]);
     const scroll = el("div", { class: "wide-log-table-scroll" });
     scroll.appendChild(
       el("table", { class: "wide-log-full-table" }, [
@@ -7163,12 +7168,12 @@
     // dates list (Current state tab), which now uses this same row UI
     // for every stage. The id stays as the Grid tab's jump target.
     const scheduleSection = el("div", { id: "detailScheduleSection" });
-    if (p.hotfixPlan && (p.hotfixPlan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(p.hotfixPlan));
     // `extraPlans` (2026-12-01, GMS 1.4 "CRs timeline"): more tables in the
     // same layout, one per entry, e.g. change requests planned after go-live.
-    (p.extraPlans || []).forEach((plan) => {
-      if ((plan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(plan));
-    });
+    // Collapsed (finished) timelines go after the open ones.
+    const plans = [p.hotfixPlan].concat(p.extraPlans || []).filter((plan) => plan && (plan.rows || []).length);
+    plans.filter((plan) => !plan.collapsed).concat(plans.filter((plan) => plan.collapsed))
+      .forEach((plan) => scheduleSection.appendChild(buildHotfixPlan(plan)));
     delayPanel.appendChild(scheduleSection);
 
     // Delay Log — narrative companion to the auto-detected shift log

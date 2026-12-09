@@ -4783,6 +4783,10 @@ dd.is-missing {
 .hotfix-plan { margin-top: 20px; }
 .hotfix-plan-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
 .hotfix-plan-actual { color: var(--red); }
+.hotfix-plan.is-collapsible > summary { cursor: pointer; list-style: none; }
+.hotfix-plan.is-collapsible > summary::-webkit-details-marker { display: none; }
+.hotfix-plan.is-collapsible > summary::before { content: "▸ "; color: var(--ink-faint); }
+.hotfix-plan.is-collapsible[open] > summary::before { content: "▾ "; }
 
 .postprod-bugs { margin-bottom: 28px; }
 .postprod-bugs .hotfix-plan-title { margin-top: 16px; }
