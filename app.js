@@ -6745,15 +6745,18 @@
     // all-collapsed by default, jump-links auto-expand + scroll).
     // Order here is purely display order — doesn't affect anything
     // functional, so it's just this one array to reorder.
+    // Order follows the NDC meeting guidelines: 1-2 Current state, 3 Delays,
+    // 4 Dependencies & risks, 5 Feedback, 6 Change requests. Timeline, Week
+    // over week and Features & bugs are not in the guidelines, so they come last.
     const DETAIL_TABS = [
       { id: "schedule", label: "Current state", icon: "gauge" },
       { id: "delays", label: "Delays", icon: "hourglass" },
+      { id: "depsrisks", label: "Dependencies & risks", icon: "alert" },
+      { id: "feedback", label: "Feedback", icon: "chat" },
+      { id: "changedecisions", label: "Change requests", icon: "swap" },
       { id: "delay", label: "Timeline", icon: "clock" },
       { id: "weekoverweek", label: "Week over week", icon: "trend" },
-      { id: "changedecisions", label: "Change requests", icon: "swap" },
-      { id: "depsrisks", label: "Dependencies & risks", icon: "alert" },
       { id: "features", label: "Features & bugs", icon: "sparkle" },
-      { id: "feedback", label: "Feedback", icon: "chat" },
     ];
 
     // Panels are created independent of display order, then placed inside
