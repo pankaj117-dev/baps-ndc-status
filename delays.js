@@ -86,9 +86,13 @@
       .map((stage) => {
         const sp = plan[stage] || {};
         if (!sp.initialEnd || !sp.latestEnd || sp.latestEnd <= sp.initialEnd) return null;
-        const days = NDC.businessDaysBetweenIso(sp.initialEnd, sp.latestEnd);
+        // `delayDays` (2026-12-08, myBKY 2A): the PM's reported slip in weekdays,
+        // when it differs from the count between the two dates.
+        const days = sp.delayDays > 0 ? sp.delayDays : NDC.businessDaysBetweenIso(sp.initialEnd, sp.latestEnd);
         if (days <= 0) return null;
-        return { stage, column: columnFor(stage), plannedEnd: sp.initialEnd, nowEnd: sp.latestEnd, days };
+        // `delayCause` (2026-12-08, myBKY 2A): the PM's own cause text for this
+        // slip, shown in the Cause / impact column instead of a suggested cause.
+        return { stage, column: columnFor(stage), plannedEnd: sp.initialEnd, nowEnd: sp.latestEnd, days, note: sp.delayCause || "" };
       })
       .filter(Boolean);
   }
@@ -109,7 +113,13 @@
 
   // Cause for one stage slip: a logged delayItemLog category wins, then
   // VAPT for VAPT stages, then what the project's own delay text points to.
+  // `stageCauses` (2026-12-08, GMS 1.4) lets a PM confirm a stage's cause
+  // directly: { "<stage key>": { category: "<cause id or label>", reason } }.
   function causeForSlip(p, slip, logged) {
+    const confirmed = (p.stageCauses || {})[slip.stage];
+    if (confirmed && causeFromLabel(confirmed.category)) {
+      return { cause: causeFromLabel(confirmed.category), suggested: false, reason: confirmed.reason || "" };
+    }
     const hit = logged.find((d) => d.category && (d.impactedPhase || "").toLowerCase().indexOf(String(slip.stage).toLowerCase()) !== -1);
     if (hit && causeFromLabel(hit.category)) return { cause: causeFromLabel(hit.category), suggested: false };
     if (slip.column === "VAPT" && /vapt/i.test(slip.stage)) return { cause: CAUSE_BY_ID.security, suggested: true };
@@ -283,7 +293,7 @@
       .map(
         (s) =>
           "<tr><td>" + esc(s.stage) + "</td><td>" + fmt(s.plannedEnd) + "</td><td>" + fmt(s.nowEnd) + '</td><td class="dl-num">+' + s.days + "</td><td>" +
-          (s.cause ? esc(s.cause.label) + (s.suggested ? ' <span class="dl-suggested">suggested</span>' : "") : missing("Cause")) +
+          (s.note ? esc(s.note) : s.cause ? esc(s.cause.label) + (s.reason ? " — " + esc(s.reason) : "") + (s.suggested ? ' <span class="dl-suggested">suggested</span>' : "") : missing("Cause")) +
           "</td></tr>"
       )
       .join("");
@@ -350,7 +360,15 @@
       "</div></header>" +
       '<div class="dl-cols">' +
       '<div><h4>Where</h4><div class="dl-chips">' + where + "</div>" + now +
-      "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote) + "</p>" : missing("Delay note")) +
+      // One line per point when the note has line breaks (2026-12-08, SSO V2).
+      "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\n/g, "<br>") + "</p>" : missing("Delay note")) +
+      // Extra headed point lists under the note (2026-12-08, SSO V2):
+      // `delaySections: [{ title, points: [{ label, text }] }]`.
+      (p.delaySections || []).filter((sec) => sec && (sec.points || []).length).map((sec) =>
+        '<p class="dl-sec-title">' + esc(sec.title || "") + '</p><ul class="dl-sec-list">' +
+        sec.points.map((pt) => "<li>" + (pt.label ? "<b>" + esc(pt.label) + "</b> – " : "") + esc(pt.text || "") + "</li>").join("") +
+        "</ul>"
+      ).join("") +
       "<h4>Impact</h4>" + (p.delayImpact ? "<p>" + esc(p.delayImpact) + "</p>" : isLate ? missing("Impact") : '<p class="dl-muted">—</p>') +
       "</div>" +
       '<div class="dl-recover"><h4>Getting back on track</h4>' + acc + plan + extra + "</div>" +

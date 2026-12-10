@@ -30,12 +30,14 @@
   // How a project that isn't green gets back on track, or who accepted the
   // risk of staying off it. `recoveryPlan` steps carry an owner and due
   // date; `delayMitigation` lines are the older free-text steps.
+  // A step with `noDue: true` (2026-12-08, SSO V2) has no due date by
+  // design, so it isn't flagged as missing one.
   // Summary and Delays both read this so they always show the same thing.
   function recoveryInfo(p) {
     const plan = (p.recoveryPlan || []).filter((a) => a && a.action);
     const steps = plan.length
-      ? plan.map((a) => ({ action: a.action, owner: a.owner || "", due: a.due || "", status: a.status || "" }))
-      : (p.delayMitigation || []).filter(Boolean).map((t) => ({ action: t, owner: "", due: "", status: "" }));
+      ? plan.map((a) => ({ action: a.action, owner: a.owner || "", due: a.due || "", status: a.status || "", noDue: !!a.noDue }))
+      : (p.delayMitigation || []).filter(Boolean).map((t) => ({ action: t, owner: "", due: "", status: "", noDue: false }));
     const acc = p.riskAccepted && p.riskAccepted.acceptedBy ? p.riskAccepted : null;
     return {
       steps,
@@ -249,8 +251,8 @@
               el("span", { class: "path-step-text" }, [s.action]),
               el("span", { class: "path-step-meta" }, [
                 s.owner ? s.owner : need("Owner"),
-                " · ",
-                s.due ? "due " + fmtDateShort(s.due) : need("Due date"),
+                s.noDue ? "" : " · ",
+                s.noDue ? "" : s.due ? "due " + fmtDateShort(s.due) : need("Due date"),
                 s.status ? " · " + s.status : "",
               ]),
             ])
@@ -2241,9 +2243,14 @@
         el("div", null, [planned ? show(planned) : "—"]),
         actual && actual !== planned ? el("div", { class: "hotfix-plan-actual" }, [show(actual)]) : null,
       ]);
-    const wrap = el("div", { class: "hotfix-plan" }, [
-      el("h4", { class: "hotfix-plan-title" }, [plan.title || "Hotfix timeline"]),
-    ]);
+    // `collapsed: true` (2026-12-08) folds a finished timeline behind its
+    // title; click the title to open it.
+    const title = plan.title || "Hotfix timeline";
+    const wrap = plan.collapsed
+      ? el("details", { class: "hotfix-plan is-collapsible" }, [
+          el("summary", { class: "hotfix-plan-title" }, [title]),
+        ])
+      : el("div", { class: "hotfix-plan" }, [el("h4", { class: "hotfix-plan-title" }, [title])]);
     const scroll = el("div", { class: "wide-log-table-scroll" });
     scroll.appendChild(
       el("table", { class: "wide-log-full-table" }, [
@@ -2328,10 +2335,17 @@
     return n + (n === 1 ? " day" : " days");
   }
 
+  // Pill colour for a CR's `currentStatus`: "Discussed & Estimated" is
+  // green (2026-12-08, per request); anything else (QA(WIP), Pending
+  // Clarity, ...) stays amber.
+  function crCurrentCls(cr) {
+    return /^discussed\s*&\s*estimated$/i.test(String(cr.currentStatus || "").trim()) ? "is-estimated" : "is-wip";
+  }
+
   function crStatusPills(cr, approval) {
     const pill = el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]);
     if (!cr.currentStatus || approval.closed) return pill;
-    const wip = el("span", { class: "cr-log-status is-wip", title: "Current status" }, [cr.currentStatus]);
+    const wip = el("span", { class: "cr-log-status " + crCurrentCls(cr), title: "Current status" }, [cr.currentStatus]);
     return approval.pending ? el("span", { class: "cr-row-pills" }, [pill, wip]) : wip;
   }
 
@@ -2362,7 +2376,7 @@
                 ),
           ]),
           el("span", { class: "cr-row-meta" }, [
-            cr.submittedDate ? fmtDateShort(cr.submittedDate) : "—",
+            cr.submittedDate ? fmtDateShort(cr.submittedDate) : cr.submittedNote || "—",
             cr.by ? " · " + cr.by : "",
             // `uatDeploymentDate` (2026-11-24, SPM 1A): planned UAT deployment.
             cr.uatDeploymentDate ? el("span", { class: "cr-row-uat" }, [" · UAT " + fmtDateShort(cr.uatDeploymentDate)]) : null,
@@ -2665,8 +2679,10 @@
   // with its own KPI counts.
   // "QA Sign-off" (2026-11-24, EMM: bug deployed on production and signed
   // off by QA) counts as finished, alongside "Done".
+  // "Production" (2026-12-08, EMM: bug fix live in production) also counts
+  // as finished and shows in green.
   function isFeatureDone(f) {
-    return f.status === "Done" || f.status === "QA Sign-off";
+    return f.status === "Done" || f.status === "QA Sign-off" || f.status === "Production";
   }
   function isBugFeatureItem(f) {
     return /bug/i.test(f.type || "");
@@ -7155,12 +7171,12 @@
     // dates list (Current state tab), which now uses this same row UI
     // for every stage. The id stays as the Grid tab's jump target.
     const scheduleSection = el("div", { id: "detailScheduleSection" });
-    if (p.hotfixPlan && (p.hotfixPlan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(p.hotfixPlan));
     // `extraPlans` (2026-12-01, GMS 1.4 "CRs timeline"): more tables in the
     // same layout, one per entry, e.g. change requests planned after go-live.
-    (p.extraPlans || []).forEach((plan) => {
-      if ((plan.rows || []).length) scheduleSection.appendChild(buildHotfixPlan(plan));
-    });
+    // Collapsed (finished) timelines go after the open ones.
+    const plans = [p.hotfixPlan].concat(p.extraPlans || []).filter((plan) => plan && (plan.rows || []).length);
+    plans.filter((plan) => !plan.collapsed).concat(plans.filter((plan) => plan.collapsed))
+      .forEach((plan) => scheduleSection.appendChild(buildHotfixPlan(plan)));
     delayPanel.appendChild(scheduleSection);
 
     // Delay Log — narrative companion to the auto-detected shift log
@@ -7633,9 +7649,9 @@
           approval.closed
             ? el("span", { class: "cr-log-status is-closed" }, [approval.pill])
             : cr.currentStatus && !approval.pending
-            ? el("span", { class: "cr-log-status is-wip" }, [cr.currentStatus])
+            ? el("span", { class: "cr-log-status " + crCurrentCls(cr) }, [cr.currentStatus])
             : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
-          cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status is-wip cr-detail-pill2" }, [cr.currentStatus]) : null,
+          cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status " + crCurrentCls(cr) + " cr-detail-pill2" }, [cr.currentStatus]) : null,
         ]),
       ])
     );
@@ -7644,7 +7660,7 @@
         el("dt", null, ["Description"]),
         el("dd", { class: "cr-detail-text" }, [cr.description || "—"]),
         el("dt", null, ["Submitted"]),
-        el("dd", null, [(cr.submittedDate ? fmtDate(cr.submittedDate) : "—") + (cr.by ? " · by " + cr.by : "")]),
+        el("dd", null, [(cr.submittedDate ? fmtDate(cr.submittedDate) : cr.submittedNote || "—") + (cr.by ? " · by " + cr.by : "")]),
         el("dt", null, ["Approval"]),
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
