@@ -69,6 +69,14 @@
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
+  // Impact text as bullets, one per line, when it has line breaks
+  // (2026-12-15, myBKY 2A); plain text otherwise.
+  function impactHtml(text) {
+    const t = String(text || "");
+    if (!t.includes("\n")) return esc(t);
+    return '<ul class="dl-sec-list">' + t.split("\n").map((s) => s.trim()).filter(Boolean).map((s) => "<li>" + esc(s) + "</li>").join("") + "</ul>";
+  }
+
   function causeFromLabel(text) {
     if (!text) return null;
     const t = String(text).toLowerCase();
@@ -86,6 +94,10 @@
       .map((stage) => {
         const sp = plan[stage] || {};
         if (!sp.initialEnd || !sp.latestEnd || sp.latestEnd <= sp.initialEnd) return null;
+        // `hideFromDelays` (2026-12-15, myBKY 2A): the PM leaves this stage off
+        // the Delays tab, e.g. its dates moved with a re-plan but it has not
+        // slipped yet, or its slip is already counted in another stage.
+        if (sp.hideFromDelays) return null;
         // `delayDays` (2026-12-08, myBKY 2A): the PM's reported slip in weekdays,
         // when it differs from the count between the two dates.
         const days = sp.delayDays > 0 ? sp.delayDays : NDC.businessDaysBetweenIso(sp.initialEnd, sp.latestEnd);
@@ -302,7 +314,7 @@
     const goRow = r.goLiveSlip
       ? '<tr class="dl-golive-row"><td>' + (p.originalGoLive && p.goLive && p.originalGoLive !== p.goLive ? "Go-live" : "Project delay") + "</td><td>" +
         fmt(p.originalGoLive) + "</td><td>" + fmt(p.goLive) + '</td><td class="dl-num">+' + r.goLiveSlip + "</td><td>" +
-        esc(p.delayImpact || "") + "</td></tr>"
+        impactHtml(p.delayImpact) + "</td></tr>"
       : "";
     const reported = r.logged.length
       ? '<h4>Reported delay log</h4><div class="dl-table-wrap"><table class="dl-table"><thead><tr><th>Delayed item</th><th>Reported</th><th>Phase</th><th>Root cause</th><th>Owner</th><th>Action taken</th><th>Status</th></tr></thead><tbody>' +
@@ -374,7 +386,11 @@
         sec.points.map((pt) => "<li>" + (pt.label ? "<b>" + esc(pt.label) + "</b> – " : "") + esc(pt.text || "") + "</li>").join("") +
         "</ul>"
       ).join("") +
-      "<h4>Impact</h4>" + (p.delayImpact ? "<p>" + esc(p.delayImpact) + "</p>" : isLate ? missing("Impact") : '<p class="dl-muted">—</p>') +
+      // One bullet per line when the impact text has line breaks (2026-12-15, myBKY 2A).
+      "<h4>Impact</h4>" +
+      (p.delayImpact
+        ? p.delayImpact.includes("\n") ? impactHtml(p.delayImpact) : "<p>" + esc(p.delayImpact) + "</p>"
+        : isLate ? missing("Impact") : '<p class="dl-muted">—</p>') +
       "</div>" +
       '<div class="dl-recover"><h4>Getting back on track</h4>' + acc + plan + extra + "</div>" +
       "</div>" +
