@@ -182,6 +182,7 @@
   margin-top: 10px;
 }
 .dl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dl-where-note { margin: 8px 0 0; font-size: 13px; line-height: 1.5; }
 .dl-chip {
   font-family: var(--font-mono);
   font-size: 11.5px;

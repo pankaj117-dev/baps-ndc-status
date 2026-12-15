@@ -2427,10 +2427,12 @@
           items.map((d) =>
             el("tr", null, [
               // `status: "in-progress"` (2026-12-01, myMandir 1B DEC-103) marks
-              // a decision still waiting on an answer with an "In progress" pill.
+              // a decision still waiting on an answer with an "In progress" pill;
+              // `status: "resolved"` (2026-12-14) shows a green "Resolved" pill.
               el("td", { class: "wide-log-title-cell" }, [
                 d.status === "in-progress" ? el("span", { class: "pill pill-inprogress" }, ["In progress"]) : null,
-                d.status === "in-progress" ? " " : null,
+                d.status === "resolved" ? el("span", { class: "pill pill-green" }, ["Resolved"]) : null,
+                d.status === "in-progress" || d.status === "resolved" ? " " : null,
                 d.decision || "—",
               ]),
               el("td", null, [d.description || "—"]),

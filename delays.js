@@ -92,7 +92,9 @@
         if (days <= 0) return null;
         // `delayCause` (2026-12-08, myBKY 2A): the PM's own cause text for this
         // slip, shown in the Cause / impact column instead of a suggested cause.
-        return { stage, column: columnFor(stage), plannedEnd: sp.initialEnd, nowEnd: sp.latestEnd, days, note: sp.delayCause || "" };
+        // `delayLabel` (2026-12-15, myMandir 1B): the name shown for this
+        // stage on the Delays tab, e.g. "VAPT (Android)" for the VAPT stage.
+        return { stage: sp.delayLabel || stage, column: columnFor(stage), plannedEnd: sp.initialEnd, nowEnd: sp.latestEnd, days, note: sp.delayCause || "", key: stage };
       })
       .filter(Boolean);
   }
@@ -116,7 +118,7 @@
   // `stageCauses` (2026-12-08, GMS 1.4) lets a PM confirm a stage's cause
   // directly: { "<stage key>": { category: "<cause id or label>", reason } }.
   function causeForSlip(p, slip, logged) {
-    const confirmed = (p.stageCauses || {})[slip.stage];
+    const confirmed = (p.stageCauses || {})[slip.key || slip.stage];
     if (confirmed && causeFromLabel(confirmed.category)) {
       return { cause: causeFromLabel(confirmed.category), suggested: false, reason: confirmed.reason || "" };
     }
@@ -360,6 +362,9 @@
       "</div></header>" +
       '<div class="dl-cols">' +
       '<div><h4>Where</h4><div class="dl-chips">' + where + "</div>" + now +
+      // `delayWhereNote` (2026-12-14, myMandir 1B): the PM's own words on where
+      // the slip is, one line per point, under the stage chips.
+      (p.delayWhereNote ? '<p class="dl-where-note">' + esc(p.delayWhereNote).replace(/\n/g, "<br>") + "</p>" : "") +
       // One line per point when the note has line breaks (2026-12-08, SSO V2).
       "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\n/g, "<br>") + "</p>" : missing("Delay note")) +
       // Extra headed point lists under the note (2026-12-08, SSO V2):
