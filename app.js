@@ -303,8 +303,15 @@
       ...(isLate
         ? [
             el("dt", null, ["Impact of delay"]),
+            // One bullet per line when the impact text has line breaks (2026-12-15, myBKY 2A).
             el("dd", { class: p.delayImpact ? "" : "is-missing" }, [
-              p.delayImpact || "Not yet documented",
+              p.delayImpact && p.delayImpact.includes("\n")
+                ? el(
+                    "ul",
+                    { class: "impact-list" },
+                    p.delayImpact.split("\n").map((s) => s.trim()).filter(Boolean).map((s) => el("li", null, [s]))
+                  )
+                : p.delayImpact || "Not yet documented",
             ]),
           ]
         : []),
@@ -1660,7 +1667,7 @@
     return order.map((row) => {
       const stage = row.stage || row;
       const plan = (p.stagePlan && p.stagePlan[stage]) || {};
-      const plannedEnd = plan.initialEnd || null;
+      const plannedEnd = slipBaselineEnd(plan);
       const actualEnd = plan.latestEnd || plan.initialEnd || null;
       const slipped = plannedEnd && actualEnd && actualEnd !== plannedEnd;
       const days = slipped ? businessDaysBetweenIso(plannedEnd, actualEnd) : 0;
@@ -1832,7 +1839,7 @@
         label,
         start,
         end,
-        plannedEnd: plan.initialEnd,
+        plannedEnd: slipBaselineEnd(plan),
         actualEnd: null,
         pct,
         kind,
@@ -1881,7 +1888,7 @@
         label,
         start,
         end,
-        plannedEnd: sp && sp.initialEnd,
+        plannedEnd: slipBaselineEnd(sp),
         actualEnd: kind === "done" && !reported && seg && seg.end !== end ? seg.end : null,
         pct,
         kind,
@@ -3586,10 +3593,10 @@
         code: STAGE_SHORT_CODE[stage] || String(row.label || stage).slice(0, 3).toUpperCase(),
         start,
         end,
-        plannedEnd: plan.initialEnd || null,
+        plannedEnd: slipBaselineEnd(plan),
         kind,
-        slipped: !!(plan.initialEnd && end > plan.initialEnd),
-        saved: !!(plan.initialEnd && end < plan.initialEnd),
+        slipped: !!(slipBaselineEnd(plan) && end > slipBaselineEnd(plan)),
+        saved: !!(slipBaselineEnd(plan) && end < slipBaselineEnd(plan)),
       });
     });
     return blocks.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
@@ -5852,6 +5859,15 @@
   // plain elapsed-time counts (lifecycle age, a stage's raw duration, or
   // "this date moved by Xd" schedule-shift logs), which are left as
   // calendar days since those aren't "delay," just distance between dates.
+  // The end date a stage's slip is measured from. Normally its original
+  // planned end; for a stage the PM marks `hideFromDelays` (2026-12-15,
+  // myBKY 2A: dates moved with a re-plan but not slipped yet) its current
+  // end, so every delay view counts it as on plan.
+  function slipBaselineEnd(plan) {
+    if (!plan) return null;
+    return plan.hideFromDelays ? plan.latestEnd || plan.initialEnd || null : plan.initialEnd || null;
+  }
+
   function businessDaysBetweenIso(aIso, bIso) {
     const DAY = 86400000;
     const a = new Date(aIso + "T00:00:00").getTime();
@@ -5898,7 +5914,7 @@
     if (!seg) return null;
     const plan = p.stagePlan && p.stagePlan[stage];
     if (!plan) return null;
-    const plannedEnd = plan.initialEnd || plan.latestEnd;
+    const plannedEnd = slipBaselineEnd(plan) || plan.latestEnd;
     if (!plannedEnd) return null;
     let actualEnd = null;
     if (seg.ongoing) {
@@ -6201,7 +6217,7 @@
     const plan = p.stagePlan || {};
     return PIPELINE_STAGES.map((stage) => {
       const sp = plan[stage];
-      if (!sp || !sp.initialEnd || !sp.latestEnd || sp.latestEnd <= sp.initialEnd) return null;
+      if (!sp || sp.hideFromDelays || !sp.initialEnd || !sp.latestEnd || sp.latestEnd <= sp.initialEnd) return null;
       const days = businessDaysBetweenIso(sp.initialEnd, sp.latestEnd);
       if (!days || days <= 0) return null;
       return {
@@ -6482,7 +6498,7 @@
         : daysBetweenIso(e.from, e.to);
       const plan = p && p.stagePlan && e.stage && p.stagePlan[e.stage];
       const plannedEnd = plan && plan.initialEnd;
-      e.isDelay = delta > 0 && !(plannedEnd && e.to <= plannedEnd);
+      e.isDelay = delta > 0 && !(plannedEnd && e.to <= plannedEnd) && !(plan && plan.hideFromDelays);
     });
     return events;
   }
@@ -7956,7 +7972,7 @@
         : null;
     const projectDelay = p.delayDays || 0;
     const stageSlip =
-      plan.initialEnd && plan.latestEnd && plan.latestEnd !== plan.initialEnd
+      !plan.hideFromDelays && plan.initialEnd && plan.latestEnd && plan.latestEnd !== plan.initialEnd
         ? businessDaysBetweenIso(plan.initialEnd, plan.latestEnd)
         : 0;
     const durationStart = (seg && seg.start) || plan.latestStart || plan.initialStart;
@@ -8019,7 +8035,7 @@
           ]),
           el("div", { class: "stagedetail-variance-row" }, [
             el("span", { class: "stagedetail-variance-label" }, ["Variance"]),
-            dateVarianceCell(plan.initialEnd, plan.latestEnd, actualEnd),
+            dateVarianceCell(slipBaselineEnd(plan), plan.latestEnd, actualEnd),
           ]),
         ]),
       ]),
