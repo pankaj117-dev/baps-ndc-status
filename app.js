@@ -1238,15 +1238,52 @@
   // (2026-11-24, myBKY 2A) shows each part on its own line, with "Impact" /
   // "Mitigation" in the same label style as "Mitigation / impact:". Any other
   // text (single line, or lines without those headings) renders as before.
+  // "Status:" lines too (2026-12-01, SPM 1A DEP-101). "Estimation Summary:",
+  // "Pending Stakeholder Clarification:" and "Next Step:" headings, and
+  // "* " bullet lines (indented = sub-bullet) under the heading above them
+  // (2026-12-15, SPM 1A DEP-102).
+  const MITIGATION_HEAD_RE = /^(Impact|Mitigation|Status|Estimation Summary|Pending Stakeholder Clarification|Next Step):\s*(.*)$/i;
   function splitImpactMitigation(text) {
     if (!text || String(text).indexOf("\n") < 0) return null;
-    const lines = String(text).split("\n").map((s) => s.trim()).filter(Boolean);
-    const parts = lines.map((line) => {
-      // "Status:" lines too (2026-12-01, SPM 1A DEP-101).
-      const m = /^(Impact|Mitigation|Status):\s*(.*)$/i.exec(line);
-      return m ? { head: m[1], body: m[2] } : null;
+    const parts = [];
+    for (const raw of String(text).split("\n")) {
+      if (!raw.trim()) continue;
+      const b = /^(\s*)[*•]\s+(.*)$/.exec(raw);
+      if (b && parts.length) {
+        parts[parts.length - 1].bullets.push({ sub: b[1].length > 0, text: b[2] });
+        continue;
+      }
+      const m = MITIGATION_HEAD_RE.exec(raw.trim());
+      if (!m) return null;
+      parts.push({ head: m[1], body: m[2], bullets: [] });
+    }
+    return parts.length ? parts : null;
+  }
+
+  function mitigationBulletList(bullets) {
+    const top = [];
+    bullets.forEach((b) => {
+      if (b.sub && top.length) top[top.length - 1].subs.push(b.text);
+      else top.push({ text: b.text, subs: [] });
     });
-    return parts.length && parts.every(Boolean) ? parts : null;
+    return el(
+      "ul",
+      { class: "mitigation-bullets" },
+      top.map((t) =>
+        el("li", null, [t.text, ...(t.subs.length ? [el("ul", null, t.subs.map((s) => el("li", null, [s])))] : [])])
+      )
+    );
+  }
+
+  // One heading line (label + text) plus its bullets, if any.
+  function mitigationPartEls(parts, labelTag, labelClass) {
+    return parts.map((part) =>
+      el("div", null, [
+        el(labelTag, labelClass ? { class: labelClass } : null, [part.head + ": "]),
+        part.body,
+        ...(part.bullets.length ? [mitigationBulletList(part.bullets)] : []),
+      ])
+    );
   }
 
   function mitigationBlock(label, mitigation) {
@@ -1257,11 +1294,7 @@
         mitigation || "Not yet documented",
       ]);
     }
-    return el(
-      "div",
-      { class: "paired-item-mitigation" },
-      parts.map((part) => el("div", null, [el("span", { class: "mitigation-label" }, [part.head + ": "]), part.body]))
-    );
+    return el("div", { class: "paired-item-mitigation" }, mitigationPartEls(parts, "span", "mitigation-label"));
   }
 
   function pairedList(items, mitigations, label, teams) {
@@ -4546,6 +4579,7 @@
         priority: PRIORITY_ORDER.includes(d.priority) ? d.priority : "Medium",
         escalated: !!d.escalated,
         resolved: !!d.resolved,
+        resolvedNote: d.resolvedNote || "",
       }));
     }
     return raw.map((text, i) => ({
@@ -5043,9 +5077,11 @@
               : []),
           ]),
           el("div", { class: "deps-card-text" }, [r.text]),
-          el("div", { class: "deps-card-mitigation" + (r.mitigation ? "" : " is-missing") }, [
-            r.mitigation || "Mitigation / impact not yet documented",
-          ]),
+          el("div", { class: "deps-card-mitigation" + (r.mitigation ? "" : " is-missing") },
+            splitImpactMitigation(r.mitigation)
+              ? mitigationPartEls(splitImpactMitigation(r.mitigation), "strong")
+              : [r.mitigation || "Mitigation / impact not yet documented"]
+          ),
         ]);
         group.appendChild(card);
       });
@@ -7740,10 +7776,10 @@
 
     fields.push(
       el("dt", null, ["Resolved"]),
-      el("dd", null, [item.resolved ? "Yes" : "No — still open"]),
+      el("dd", null, [item.resolved ? "Yes" : "No — " + (item.resolvedNote || "still open")]),
       el("dt", null, [isDep ? "Mitigation / impact" : "Mitigation plan"]),
       el("dd", null, splitImpactMitigation(item.mitigation)
-        ? splitImpactMitigation(item.mitigation).map((part) => el("div", null, [el("strong", null, [part.head + ": "]), part.body]))
+        ? mitigationPartEls(splitImpactMitigation(item.mitigation), "strong")
         : [item.mitigation || "Not yet documented"])
     );
 

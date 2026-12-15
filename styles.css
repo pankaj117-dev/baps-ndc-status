@@ -3784,6 +3784,16 @@ body.no-scroll { overflow: hidden; }
   color: var(--amber);
 }
 
+/* Bullets under a mitigation heading, e.g. "Estimation Summary:" (SPM 1A DEP-102). */
+.mitigation-bullets {
+  margin: 2px 0 4px;
+  padding-left: 18px;
+}
+.mitigation-bullets ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
 .paired-item-mitigation.is-missing .mitigation-label {
   color: var(--amber);
 }
