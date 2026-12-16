@@ -1746,7 +1746,9 @@
     rows.forEach((row) => {
       const slipped = row.days > 0;
       const current = row.stage === p.stage && !p.stageComplete;
-      const finished = row.stage === p.stage && p.stageComplete;
+      // `doneStages` (2026-12-15, GMS 1.4) marks other finished stages
+      // Done too, e.g. a hotfix release outside the main pipeline.
+      const finished = (row.stage === p.stage && p.stageComplete) || (p.doneStages || []).indexOf(row.stage) !== -1;
       const endParts = row.endTbd
         ? [el("span", { class: "stagedates-end-label" }, ["Ends"]), el("span", { class: "golive-date-current" }, ["TBD"])]
         : !row.actualEnd
