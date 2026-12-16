@@ -378,7 +378,8 @@
       // the slip is, one line per point, under the stage chips.
       (p.delayWhereNote ? '<p class="dl-where-note">' + esc(p.delayWhereNote).replace(/\n/g, "<br>") + "</p>" : "") +
       // One line per point when the note has line breaks (2026-12-08, SSO V2).
-      "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\n/g, "<br>") + "</p>" : missing("Delay note")) +
+      // `**word**` shows in bold (2026-12-16, SSO V2); applied after esc().
+      "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>" : missing("Delay note")) +
       // Extra headed point lists under the note (2026-12-08, SSO V2):
       // `delaySections: [{ title, points: [{ label, text }] }]`.
       (p.delaySections || []).filter((sec) => sec && (sec.points || []).length).map((sec) =>
