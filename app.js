@@ -2378,6 +2378,13 @@
     );
   }
 
+  // Screenshots on a CR (2026-12-22, myBKY 2A): `images: [{ src, alt }]`,
+  // same shape as a note's images. `src` is a data: URL so the picture
+  // stays inside the encrypted vault instead of a public file in the repo.
+  function crImages(cr) {
+    return ((cr && cr.images) || []).filter((im) => im && /^data:image\//i.test(im.src || ""));
+  }
+
   // "0.25 days", "1 day", "2 days"; empty when no estimate is recorded.
   function crEstimate(cr) {
     const n = Number(cr && cr.estimatedDays);
@@ -2434,9 +2441,9 @@
             cr.productionDate ? el("span", { class: "cr-row-prod" }, [" · Prod " + fmtDateShort(cr.productionDate)]) : null,
             // `estimatedDays` (2026-12-01, SPM 1A): effort estimate in days.
             crEstimate(cr) ? el("span", { class: "cr-row-est" }, [" · Est. " + crEstimate(cr)]) : null,
-            crAttachments(cr).length
-              ? el("span", { class: "cr-row-clip", title: crAttachments(cr).length + " attachment(s)" }, [
-                  "📎 " + crAttachments(cr).length,
+            crAttachments(cr).length + crImages(cr).length
+              ? el("span", { class: "cr-row-clip", title: crAttachments(cr).length + crImages(cr).length + " attachment(s)" }, [
+                  "📎 " + (crAttachments(cr).length + crImages(cr).length),
                 ])
               : null,
           ]),
@@ -7755,14 +7762,17 @@
         el(
           "dd",
           { class: "cr-detail-attachments" },
-          crAttachments(cr).length
+          (crAttachments(cr).length
             ? crAttachments(cr).map((a) =>
                 el("a", { class: "cr-attachment", href: a.url.trim(), target: "_blank", rel: "noopener noreferrer" }, [
                   "📎 " + (a.name || a.url),
                   a.addedDate ? el("span", { class: "cr-attachment-date" }, [" · added " + fmtDateShort(a.addedDate)]) : null,
                 ])
               )
+            : crImages(cr).length
+            ? []
             : ["None. Ask Claude to attach a link in the weekly update."]
+          ).concat(crImages(cr).map((im) => el("img", { class: "note-image", src: im.src, alt: im.alt || "Screenshot", loading: "lazy" })))
         ),
       ])
     );
