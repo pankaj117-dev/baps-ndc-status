@@ -364,7 +364,8 @@
       (embedded
         ? "<h3>Delays " + pill + "</h3>"
         : '<h3><button type="button" class="dl-link" data-jump="' + esc(p.id) + '">' + esc(p.name) + "</button> " + pill + "</h3>") +
-      '<p class="dl-sub">' + (embedded ? "" : esc(p.owner || "—") + " · ") + "Now in " + esc(p.stageLabel || p.stage || "—") + "</p></div>" +
+      // `delayHideStage: true` drops the "Now in <stage>" text (2026-12-22, SSO V2).
+      '<p class="dl-sub">' + [embedded ? "" : esc(p.owner || "—"), p.delayHideStage ? "" : "Now in " + esc(p.stageLabel || p.stage || "—")].filter(Boolean).join(" · ") + "</p></div>" +
       '<div class="dl-project-days">' +
       (r.goLiveSlip
         ? "<b>+" + r.goLiveSlip + "</b><span>weekdays project delay</span>"
