@@ -4772,6 +4772,7 @@
         id: r.id || "",
         text: r.text || "",
         mitigation: r.mitigation || "",
+        owner: r.owner || "", // optional (2026-12-22, SSO V2)
         resolved: !!r.resolved,
       }));
     }
@@ -4933,6 +4934,7 @@
           risk.text,
           risk.resolved ? el("span", { class: "deps-badge deps-badge-resolved" }, ["Resolved"]) : null,
           risk.track ? el("span", { class: "track-tag" }, [risk.track]) : null,
+          risk.owner ? el("span", { class: "team-tag" }, ["Owner: " + risk.owner]) : null,
           risk.stage ? el("span", { class: "stage-tag" }, [risk.stage + " →"]) : null,
         ].filter(Boolean)),
         el("div", { class: "paired-item-mitigation" + (mitigation ? "" : " is-missing") }, [
@@ -7801,6 +7803,10 @@
 
     if (item.track) {
       fields.push(el("dt", null, ["Source track"]), el("dd", null, [item.track]));
+    }
+
+    if (!isDep && item.owner) {
+      fields.push(el("dt", null, ["Owner"]), el("dd", null, [item.owner]));
     }
 
     if (isDep) {
