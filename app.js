@@ -1805,7 +1805,10 @@
   function stageLaneBlocks(p) {
     const out = stageLaneBlocksRaw(p);
     if (!p.stageComplete) return out;
-    return out.map((b) => (b.kind === "current" ? Object.assign({}, b, { kind: "done", late: false }) : b));
+    // With `currentFromStageStatus` (2026-12-22, myMandir 1B) a stage the PM
+    // still reports as current (the VAPT fixes) keeps its current bar.
+    const keep = (b) => p.currentFromStageStatus && p.stageStatus && p.stageStatus[b.stage] === "current";
+    return out.map((b) => (b.kind === "current" && !keep(b) ? Object.assign({}, b, { kind: "done", late: false }) : b));
   }
 
   function stageLaneBlocksRaw(p) {
