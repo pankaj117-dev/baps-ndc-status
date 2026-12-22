@@ -1745,7 +1745,12 @@
     const box = el("div", { class: "schedule-timeline stagedates-list" });
     rows.forEach((row) => {
       const slipped = row.days > 0;
-      const current = row.stage === p.stage && !p.stageComplete;
+      // `currentFromStageStatus: true` (2026-12-15, myMandir 1B) takes the
+      // "Current" badge from `stageStatus`, so a stage that isn't `p.stage`
+      // (Load testing) can be current while a finished one (VAPT) is not.
+      const current = p.currentFromStageStatus && p.stageStatus
+        ? p.stageStatus[row.stage] === "current"
+        : row.stage === p.stage && !p.stageComplete;
       // `doneStages` (2026-12-15, GMS 1.4) marks other finished stages
       // Done too, e.g. a hotfix release outside the main pipeline.
       const finished = (row.stage === p.stage && p.stageComplete) || (p.doneStages || []).indexOf(row.stage) !== -1;
@@ -7036,6 +7041,10 @@
       const target = sp && (sp.latestEnd || sp.initialEnd);
       if (!target) return;
       if (target < todayStr && !(stageIndex !== -1 && i >= stageIndex)) return;
+      // A logged milestone with `stage` and `completedDate` (2026-12-15,
+      // myMandir 1B VAPT) stands in for that stage's target row, so the
+      // stage shows once, as Completed, instead of as a pending target.
+      if ((p.milestones || []).some((m) => m.stage === stage && m.completedDate)) return;
       allMilestones.push({ name: stage, date: target, target: true });
     });
     const nm = p.nextMilestone;
