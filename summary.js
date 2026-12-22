@@ -145,7 +145,9 @@
   }
 
   function goLiveCell(p) {
-    const go = p.goLive ? fmt(p.goLive) : "TBD";
+    // `goLiveText` (2026-12-22, myMandir 1B): an approximate go-live shown when
+    // there is no exact date yet, e.g. "Jan 2027 (probably first week)".
+    const go = p.goLive ? fmt(p.goLive) : p.goLiveText ? esc(p.goLiveText) : "TBD";
     const inHypercare = /hypercare/i.test(p.stage || "");
     if (!inHypercare) return '<td class="sum-golive" data-label="Go-live">' + go + "</td>";
     const end = hypercareEnd(p);

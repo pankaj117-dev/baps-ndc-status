@@ -162,6 +162,8 @@
 
   // A project with no go-live date (`goLive: null`) hasn't lost one — the
   // date is still to be decided, so say so instead of fmtDate's "—".
+  // `goLiveText` (2026-12-22, myMandir 1B) stands in for a missing `goLive`
+  // date on the cards and in Hawk-eye, e.g. "Jan 2027 (probably first week)".
   function fmtGoLive(iso) {
     return iso ? fmtDate(iso) : "TBD";
   }
@@ -277,7 +279,7 @@
       // of how it moved is already in the Date change log / Status History
       // tab. `originalGoLive` stays in data.json untouched.
       el("dt", null, ["Go-live"]),
-      el("dd", null, [fmtGoLive(p.goLive)]),
+      el("dd", null, [p.goLive || !p.goLiveText ? fmtGoLive(p.goLive) : p.goLiveText]),
       el("dt", null, ["Status"]),
       el("dd", { class: "delay-flag " + (isBehindSchedule(p) ? "is-late" : "is-ontime") }, [
         scheduleStatusText(p),
@@ -1356,7 +1358,7 @@
           el("dt", null, ["Next milestone"]),
           el("dd", null, [(p.nextMilestone && p.nextMilestone.name || "—") + (p.nextMilestone && p.nextMilestone.date ? " · " + fmtDateShort(p.nextMilestone.date) : "")]),
           el("dt", null, ["Go-live"]),
-          el("dd", null, [fmtGoLive(p.goLive)]),
+          el("dd", null, [p.goLive || !p.goLiveText ? fmtGoLive(p.goLive) : p.goLiveText]),
           el("dt", null, ["Status"]),
           el("dd", { class: "delay-flag " + (isBehindSchedule(p) ? "is-late" : "is-ontime") }, [
             scheduleStatusText(p),
@@ -3198,7 +3200,7 @@
         el("button", { class: "roadmap-project", type: "button", title: `Open ${p.name}'s Stage-gate timeline` }, [p.name]),
         el("div", { class: "roadmap-project-meta" }, [p.owner || ""]),
         el("div", { class: "roadmap-project-meta" + (delay > 0 ? " is-late" : "") }, [
-          (p.goLive ? "Go-Live " + fmtDateShort(p.goLive) : "No go-live yet") + (delay > 0 ? " · +" + delay + "d" : " · on plan"),
+          (p.goLive ? "Go-Live " + fmtDateShort(p.goLive) : p.goLiveText ? "Go-Live " + p.goLiveText : "No go-live yet") + (delay > 0 ? " · +" + delay + "d" : " · on plan"),
         ]),
         ...boardCommentNodes(p.id, () => renderHawkeye()),
       ]);
