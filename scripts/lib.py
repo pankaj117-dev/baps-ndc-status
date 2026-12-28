@@ -11,6 +11,7 @@ PROJECT_NAME_TO_ID = {
     "EMM": "emm",
     "MyBKY (Phase 1)": "mybky-phase1",
     "myBKY 2A": "mybky-phase2",
+    "myBKY 2B": "mybky-phase2b",
     "myMandir 1B": "mymandir",
     "myMandir 1C": "mymandir-1c",
     "GMS 1.4": "gms",
