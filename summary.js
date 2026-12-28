@@ -68,7 +68,7 @@
     const data = NDC.getData();
     const asOf = data.asOf;
     const rows = NDC.visibleProjects()
-      .filter((p) => p.summaryInclude !== false && !p.closedOn && (!p.stageComplete || p.summaryInclude))
+      .filter((p) => p.summaryInclude !== false && ((!p.closedOn && !p.stageComplete) || p.summaryInclude))
       .map((p) => {
         const current = p.status ? NDC.effectiveStatus(p) : null;
         const snap = asOf ? lastWeekSnapshot(NDC, p.id, asOf) : null;
