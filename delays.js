@@ -394,9 +394,10 @@
       (p.delayHideWhere && !p.delayNote ? "" : "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>" : missing("Delay note"))) +
       // Extra headed point lists under the note (2026-12-08, SSO V2):
       // `delaySections: [{ title, points: [{ label, text }] }]`.
+      // `**word**` in a point's text shows in bold (2026-12-28, SSO V2).
       (p.delaySections || []).filter((sec) => sec && (sec.points || []).length).map((sec) =>
         '<p class="dl-sec-title">' + esc(sec.title || "") + '</p><ul class="dl-sec-list">' +
-        sec.points.map((pt) => "<li>" + (pt.label ? "<b>" + esc(pt.label) + "</b> – " : "") + esc(pt.text || "") + "</li>").join("") +
+        sec.points.map((pt) => "<li>" + (pt.label ? "<b>" + esc(pt.label) + "</b> – " : "") + esc(pt.text || "").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") + "</li>").join("") +
         "</ul>"
       ).join("") +
       // One bullet per line when the impact text has line breaks (2026-12-15, myBKY 2A).
