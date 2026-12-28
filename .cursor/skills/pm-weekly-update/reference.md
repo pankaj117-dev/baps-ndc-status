@@ -7,7 +7,7 @@ update this file to match — don't let it drift.
 ## Known projects (`"Project"` must be exactly one of these)
 
 WebNext, WebNext 2.0, Pledge – 1.0, Pledge - 1.x, EMM, MyBKY (Phase 1),
-myBKY 2A, myMandir 1B, myMandir 1C, GMS 1.4, SSO V2, SPM, BKMS, MIS,
+myBKY 2A, myMandir 1B, myMandir 1C, GMS 1.4, GMS 1.5, SSO V2, SPM, BKMS, MIS,
 mySatsang – BAPS ID Integration
 
 (Note the en-dashes in "Pledge – 1.0" and "mySatsang – BAPS ID Integration"

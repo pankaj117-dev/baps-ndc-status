@@ -15,6 +15,7 @@ PROJECT_NAME_TO_ID = {
     "myMandir 1B": "mymandir",
     "myMandir 1C": "mymandir-1c",
     "GMS 1.4": "gms",
+    "GMS 1.5": "gms-1-5",
     "SSO V2": "baps-sso",
     "SPM": "spm",
     "SPM 1A": "spm-1a",
