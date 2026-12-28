@@ -234,6 +234,8 @@
             (moved ? fmt(p.originalGoLive) + " → " + fmt(p.goLive) : "date still " + fmt(p.goLive)) + "</span>"
           : p.goLive
           ? '<span class="dl-g-ok">on plan</span><span class="dl-g-sub">' + fmt(p.goLive) + "</span>"
+          : p.goLiveText
+          ? '<span class="dl-g-ok">on plan</span><span class="dl-g-sub">' + esc(p.goLiveText) + "</span>"
           : '<span class="dl-g-dash">TBD</span><span class="dl-g-sub">no go-live date</span>';
         return (
           '<tr><td class="dl-g-name"><button type="button" class="dl-link" data-jump="' + esc(p.id) + '">' + esc(p.name) + "</button>" +
@@ -371,6 +373,9 @@
         ? "<b>+" + r.goLiveSlip + "</b><span>weekdays project delay</span>"
         : p.goLive
         ? '<b class="is-ok">0</b><span>go-live on plan</span>'
+        : p.goLiveText
+        ? // `goLiveText` (2026-12-28, myMandir 1B): approximate go-live, no exact date.
+          '<b class="is-ok">0</b><span>go-live ' + esc(p.goLiveText) + "</span>"
         : '<b class="is-tbd">TBD</b><span>no go-live date</span>') +
       "</div></header>" +
       '<div class="dl-cols">' +
