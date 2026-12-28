@@ -159,6 +159,10 @@
   // for the project view's Delays tile.
   function rowFor(NDC, p, today, always) {
     const slips = stageSlips(NDC, p);
+    // `delayLogRows` (2026-12-28, SSO V2): delays the PM adds to the Delay log
+    // table by hand: [{ stage, plannedEnd, nowEnd, cause }]. Shown in that table
+    // only; stage dates, charts and totals still come from the stage plan.
+    const extraRows = (p.delayLogRows || []).map((x) => ({ stage: x.stage, plannedEnd: x.plannedEnd, nowEnd: x.nowEnd, days: NDC.businessDaysBetweenIso(x.plannedEnd, x.nowEnd), note: x.cause || "" }));
     const overdue = overdueNow(NDC, p, today);
     const logged = p.delayItemLog || [];
     const goLiveSlip = Math.max(0, p.delayDays || 0);
@@ -174,7 +178,7 @@
     const worst = slips.reduce((m, s) => Math.max(m, s.days), 0);
     const openLogged = logged.filter((d) => !/closed|resolved/i.test(d.status || ""));
     const info = NDC.recoveryInfo(p);
-    return { p, slips, overdue, logged, openLogged, goLiveSlip, byColumn, worst, actions: info.steps, accepted: info.accepted, status: p.status ? NDC.effectiveStatus(p) : null };
+    return { extraRows, p, slips, overdue, logged, openLogged, goLiveSlip, byColumn, worst, actions: info.steps, accepted: info.accepted, status: p.status ? NDC.effectiveStatus(p) : null };
   }
 
   function heat(days) {
@@ -304,7 +308,7 @@
       ? '<span class="dl-now-late">' + esc(r.overdue.stage) + " is " + r.overdue.days + " weekdays past its latest end (" + fmt(r.overdue.latestEnd) + ")</span>"
       : "";
     const slipRows = r.slips
-      .slice()
+      .concat(r.extraRows)
       .sort((a, b) => (a.nowEnd < b.nowEnd ? -1 : 1))
       .map(
         (s) =>
