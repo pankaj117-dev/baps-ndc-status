@@ -379,13 +379,15 @@
         : '<b class="is-tbd">TBD</b><span>no go-live date</span>') +
       "</div></header>" +
       '<div class="dl-cols">' +
-      '<div><h4>Where</h4><div class="dl-chips">' + where + "</div>" + now +
+      // `delayHideWhere: true` drops the "Where" block, and "What happened" too
+      // while there is no delay note (2026-12-28, SSO V2). The Delay log stays.
+      "<div>" + (p.delayHideWhere ? "" : '<h4>Where</h4><div class="dl-chips">' + where + "</div>" + now) +
       // `delayWhereNote` (2026-12-14, myMandir 1B): the PM's own words on where
       // the slip is, one line per point, under the stage chips.
       (p.delayWhereNote ? '<p class="dl-where-note">' + esc(p.delayWhereNote).replace(/\n/g, "<br>") + "</p>" : "") +
       // One line per point when the note has line breaks (2026-12-08, SSO V2).
       // `**word**` shows in bold (2026-12-16, SSO V2); applied after esc().
-      "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>" : missing("Delay note")) +
+      (p.delayHideWhere && !p.delayNote ? "" : "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>" : missing("Delay note"))) +
       // Extra headed point lists under the note (2026-12-08, SSO V2):
       // `delaySections: [{ title, points: [{ label, text }] }]`.
       (p.delaySections || []).filter((sec) => sec && (sec.points || []).length).map((sec) =>
