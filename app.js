@@ -1356,7 +1356,7 @@
         el("dl", { class: "card-facts" }, [
           ...currentStageFactNodes(p),
           el("dt", null, ["Next milestone"]),
-          el("dd", null, [(p.nextMilestone && p.nextMilestone.name || "—") + (p.nextMilestone && p.nextMilestone.date ? " · " + fmtDateShort(p.nextMilestone.date) : "")]),
+          el("dd", null, [(p.nextMilestone && p.nextMilestone.name || "—") + (p.nextMilestone && p.nextMilestone.date ? " · " + fmtDateShort(p.nextMilestone.date) : p.nextMilestone && p.nextMilestone.dateText ? " · " + p.nextMilestone.dateText : "")]),
           el("dt", null, ["Go-live"]),
           el("dd", null, [p.goLive || !p.goLiveText ? fmtGoLive(p.goLive) : p.goLiveText]),
           el("dt", null, ["Status"]),
@@ -7071,7 +7071,7 @@
       else if (!allMilestones.some((m) => m.name === nm.name) && (!nm.date || nm.date >= todayStr)) {
         // `nextMilestone.status: "in-progress"` (2026-11-23, myMandir 1B)
         // puts an "In progress" pill on this row.
-        allMilestones.push({ name: nm.name, date: nm.date || null, target: !!nm.date, status: nm.status });
+        allMilestones.push({ name: nm.name, date: nm.date || null, target: !!nm.date, status: nm.status, dateText: nm.dateText });
       }
     }
     // A milestone with `completedDate` (2026-11-17, myMandir 1B) stays on
@@ -7085,7 +7085,7 @@
         return;
       }
       if (m.date && m.date < todayStr) return;
-      allMilestones.push({ name: m.name, date: m.date || null, status: m.status, target: !!m.date });
+      allMilestones.push({ name: m.name, date: m.date || null, status: m.status, target: !!m.date, dateText: m.dateText });
     });
     // A milestone with no date (2026-11-24, SSO V2 "VAPT start") reads "TBD"
     // and sorts after the dated ones.
@@ -7118,6 +7118,13 @@
                 ? el("span", { class: "milestones-target" }, [
                     el("span", { class: "milestones-target-label" }, ["Target date"]),
                     el("span", { class: "milestones-date" }, [fmtDateShort(m.date)]),
+                  ])
+                : !m.date && m.dateText
+                ? // `dateText` (2026-12-28, myMandir 1B): an approximate target
+                  // such as "Jan 2027" for a milestone with no exact date yet.
+                  el("span", { class: "milestones-target" }, [
+                    el("span", { class: "milestones-target-label" }, ["Target date"]),
+                    el("span", { class: "milestones-date" }, [m.dateText]),
                   ])
                 : el("span", { class: "milestones-date" }, [m.date ? fmtDateShort(m.date) : "TBD"]),
             ])
