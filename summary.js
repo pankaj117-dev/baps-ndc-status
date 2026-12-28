@@ -17,8 +17,8 @@
  * projects are left out, unless `summaryInclude` keeps one listed (e.g. a
  * pending hotfix), and `summaryInclude: false` leaves out any project.
  * Rows are red, then amber, then green, and within a color the least
- * complete project comes first. The Project/PM filter
- * bar applies here too.
+ * complete project comes first; closed projects go last. The Project/PM
+ * filter bar applies here too.
  *
  * app.js shares what this needs as window.NDC and fires "ndc:render"
  * whenever the data or the filters change. */
@@ -76,8 +76,9 @@
         return { p, current, last, snapAsOf: snap ? snap.asOf : null };
       })
       // Red at the top, then amber, then green. Inside a color, least
-      // complete first.
+      // complete first. Closed projects go last.
       .sort((a, b) =>
+        (a.p.closedOn ? 1 : 0) - (b.p.closedOn ? 1 : 0) ||
         (RANK[a.current] ?? 9) - (RANK[b.current] ?? 9) ||
         (Number(a.p.progress) || 0) - (Number(b.p.progress) || 0) ||
         a.p.name.localeCompare(b.p.name)
