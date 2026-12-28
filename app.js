@@ -1240,7 +1240,14 @@
   }
 
   function listOrDash(items) {
-    return items.length ? items.map((d) => el("li", null, [d])) : [el("li", null, ["—"])];
+    // An item with line breaks is a heading with points under it: first line
+    // bold, each further line a sub-bullet (2026-12-28, SSO V2 weekly status).
+    const item = (d) => {
+      if (typeof d !== "string" || d.indexOf("\n") < 0) return el("li", null, [d]);
+      const [head, ...points] = d.split("\n").map((s) => s.trim()).filter(Boolean);
+      return el("li", null, [el("b", null, [head]), el("ul", null, points.map((s) => el("li", null, [s])))]);
+    };
+    return items.length ? items.map(item) : [el("li", null, ["—"])];
   }
 
   // A mitigation written as separate "Impact: …" and "Mitigation: …" lines
@@ -7538,7 +7545,7 @@
     function weeklyChangelogTldr(snap) {
       const s = snap && snap.sprintStatus;
       if (!s) return null;
-      const pick = (label, list) => (list && list.length ? `${label}: ${list[0]}` : null);
+      const pick = (label, list) => (list && list.length ? `${label}: ${String(list[0]).split("\n").slice(0, 2).join(" – ")}` : null);
       const parts = [pick("Completed", s.completed), pick("In progress", s.inProgress), pick("Next", s.nextPlan)].filter(Boolean);
       return parts.length ? parts.join("  ·  ") : null;
     }

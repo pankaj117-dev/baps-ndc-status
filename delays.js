@@ -159,6 +159,10 @@
   // for the project view's Delays tile.
   function rowFor(NDC, p, today, always) {
     const slips = stageSlips(NDC, p);
+    // `delayLogRows` (2026-12-28, SSO V2): delays the PM adds to the Delay log
+    // table by hand: [{ stage, plannedEnd, nowEnd, cause }]. Shown in that table
+    // only; stage dates, charts and totals still come from the stage plan.
+    const extraRows = (p.delayLogRows || []).map((x) => ({ stage: x.stage, plannedEnd: x.plannedEnd, nowEnd: x.nowEnd, days: NDC.businessDaysBetweenIso(x.plannedEnd, x.nowEnd), note: x.cause || "" }));
     const overdue = overdueNow(NDC, p, today);
     const logged = p.delayItemLog || [];
     const goLiveSlip = Math.max(0, p.delayDays || 0);
@@ -174,7 +178,7 @@
     const worst = slips.reduce((m, s) => Math.max(m, s.days), 0);
     const openLogged = logged.filter((d) => !/closed|resolved/i.test(d.status || ""));
     const info = NDC.recoveryInfo(p);
-    return { p, slips, overdue, logged, openLogged, goLiveSlip, byColumn, worst, actions: info.steps, accepted: info.accepted, status: p.status ? NDC.effectiveStatus(p) : null };
+    return { extraRows, p, slips, overdue, logged, openLogged, goLiveSlip, byColumn, worst, actions: info.steps, accepted: info.accepted, status: p.status ? NDC.effectiveStatus(p) : null };
   }
 
   function heat(days) {
@@ -304,7 +308,7 @@
       ? '<span class="dl-now-late">' + esc(r.overdue.stage) + " is " + r.overdue.days + " weekdays past its latest end (" + fmt(r.overdue.latestEnd) + ")</span>"
       : "";
     const slipRows = r.slips
-      .slice()
+      .concat(r.extraRows)
       .sort((a, b) => (a.nowEnd < b.nowEnd ? -1 : 1))
       .map(
         (s) =>
@@ -379,18 +383,21 @@
         : '<b class="is-tbd">TBD</b><span>no go-live date</span>') +
       "</div></header>" +
       '<div class="dl-cols">' +
-      '<div><h4>Where</h4><div class="dl-chips">' + where + "</div>" + now +
+      // `delayHideWhere: true` drops the "Where" block, and "What happened" too
+      // while there is no delay note (2026-12-28, SSO V2). The Delay log stays.
+      "<div>" + (p.delayHideWhere ? "" : '<h4>Where</h4><div class="dl-chips">' + where + "</div>" + now) +
       // `delayWhereNote` (2026-12-14, myMandir 1B): the PM's own words on where
       // the slip is, one line per point, under the stage chips.
       (p.delayWhereNote ? '<p class="dl-where-note">' + esc(p.delayWhereNote).replace(/\n/g, "<br>") + "</p>" : "") +
       // One line per point when the note has line breaks (2026-12-08, SSO V2).
       // `**word**` shows in bold (2026-12-16, SSO V2); applied after esc().
-      "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>" : missing("Delay note")) +
+      (p.delayHideWhere && !p.delayNote ? "" : "<h4>What happened</h4>" + (p.delayNote ? "<p>" + esc(p.delayNote).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>") + "</p>" : missing("Delay note"))) +
       // Extra headed point lists under the note (2026-12-08, SSO V2):
       // `delaySections: [{ title, points: [{ label, text }] }]`.
+      // `**word**` in a point's text shows in bold (2026-12-28, SSO V2).
       (p.delaySections || []).filter((sec) => sec && (sec.points || []).length).map((sec) =>
         '<p class="dl-sec-title">' + esc(sec.title || "") + '</p><ul class="dl-sec-list">' +
-        sec.points.map((pt) => "<li>" + (pt.label ? "<b>" + esc(pt.label) + "</b> – " : "") + esc(pt.text || "") + "</li>").join("") +
+        sec.points.map((pt) => "<li>" + (pt.label ? "<b>" + esc(pt.label) + "</b> – " : "") + esc(pt.text || "").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") + "</li>").join("") +
         "</ul>"
       ).join("") +
       // One bullet per line when the impact text has line breaks (2026-12-15, myBKY 2A).
