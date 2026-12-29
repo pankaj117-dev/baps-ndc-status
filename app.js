@@ -2554,7 +2554,7 @@
                 d.status === "in-progress" || d.status === "resolved" ? " " : null,
                 d.decision || "—",
               ]),
-              el("td", null, [d.description || "—"]),
+              el("td", { class: "cr-detail-text" }, [d.description || "—"]),
               el("td", null, [d.dateTaken ? fmtDateShort(d.dateTaken) : "—"]),
               el("td", null, [d.by || "—"]),
             ])
@@ -4666,6 +4666,7 @@
         escalated: !!d.escalated,
         resolved: !!d.resolved,
         resolvedNote: d.resolvedNote || "",
+        images: d.images || [],
       }));
     }
     return raw.map((text, i) => ({
@@ -4938,6 +4939,11 @@
           dep.id ? el("span", { class: "dep-id-tag" }, [dep.id]) : null,
           dep.text,
           dep.resolved ? el("span", { class: "deps-badge deps-badge-resolved" }, ["Resolved"]) : null,
+          // Screenshots on a dependency (2026-12-29, myBKY 2A): same `images`
+          // shape as a CR's; the row shows the count, the detail popup the picture.
+          crImages(dep).length
+            ? el("span", { class: "cr-row-clip", title: crImages(dep).length + " attachment(s), click to view" }, ["📎 " + crImages(dep).length])
+            : null,
           dep.escalated && !dep.resolved ? el("span", { class: "deps-badge deps-badge-escalated" }, ["🚨 Escalated"]) : null,
           // Some projects (e.g. SSO V2) fold two conceptually distinct
           // deck tables — with their own separate dependency/risk lists —
@@ -7901,6 +7907,12 @@
         ? mitigationPartEls(splitImpactMitigation(item.mitigation), "strong")
         : [item.mitigation || "Not yet documented"])
     );
+    if (isDep && crImages(item).length) {
+      fields.push(
+        el("dt", null, ["Attachments"]),
+        el("dd", null, crImages(item).map((im) => el("img", { class: "note-image", src: im.src, alt: im.alt || "Screenshot", loading: "lazy" })))
+      );
+    }
 
     root.appendChild(el("dl", { class: "detail-facts itemdetail-facts" }, fields));
 
