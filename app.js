@@ -1716,14 +1716,15 @@
       return shown.length ? shown.map((x) => el("div", null, [String(x)])) : ["—"];
     };
     const wrap = el("div", { class: "wide-log-table-scroll implementation-tracker" });
+    const bodyRows = [];
     wrap.appendChild(
       el("table", { class: "wide-log-full-table" }, [
         el("thead", null, [el("tr", null, cols.map(([, label]) => el("th", null, [label])))]),
         el(
           "tbody",
           null,
-          rows.map((r) =>
-            el(
+          rows.map((r) => {
+            const tr = el(
               "tr",
               null,
               cols.map(([key]) => {
@@ -1735,12 +1736,55 @@
                 }
                 return el("td", null, cell(r[key]));
               })
-            )
-          )
+            );
+            bodyRows.push({ r, tr });
+            return tr;
+          })
         ),
       ])
     );
-    return wrap;
+    return el("div", null, [buildImplementationTrackerFilter(bodyRows, cols), wrap]);
+  }
+
+  // Filter bar over the implementation table (2026-12-29, SSO V2): search
+  // any column, or pick an owner / status. Only hides rows; saves nothing.
+  function buildImplementationTrackerFilter(bodyRows, cols) {
+    const text = (v) => [].concat(v == null ? "" : v).join(" ").trim();
+    const options = (key, all) =>
+      [el("option", { value: "" }, [all])].concat(
+        [...new Set(bodyRows.map(({ r }) => text(r[key])).filter(Boolean))]
+          .sort((a, b) => a.localeCompare(b))
+          .map((v) => el("option", { value: v }, [v]))
+      );
+    const search = el("input", { type: "search", class: "impl-filter-field impl-filter-search", placeholder: "Search app, date or comment", "aria-label": "Search the implementation list" });
+    const owner = el("select", { class: "impl-filter-field", "aria-label": "Filter by owner" }, options("owner", "All owners"));
+    const status = el("select", { class: "impl-filter-field", "aria-label": "Filter by status" }, options("status", "All statuses"));
+    const count = el("span", { class: "impl-filter-count", role: "status" });
+    const clear = el("button", { type: "button", class: "btn-ghost btn-small" }, ["Clear"]);
+    const apply = () => {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      bodyRows.forEach(({ r, tr }) => {
+        const ok =
+          (!owner.value || text(r.owner) === owner.value) &&
+          (!status.value || text(r.status) === status.value) &&
+          (!q || cols.some(([key]) => text(r[key]).toLowerCase().includes(q)));
+        tr.hidden = !ok;
+        if (ok) shown++;
+      });
+      count.textContent = shown ? "Showing " + shown + " of " + bodyRows.length + " applications" : "No applications match";
+      clear.disabled = !q && !owner.value && !status.value;
+    };
+    search.addEventListener("input", apply);
+    owner.addEventListener("change", apply);
+    status.addEventListener("change", apply);
+    clear.addEventListener("click", () => {
+      search.value = owner.value = status.value = "";
+      apply();
+      search.focus();
+    });
+    apply();
+    return el("div", { class: "impl-filter" }, [search, owner, status, clear, count]);
   }
 
   // One card row per stage, in the date-change-log style (2026-11-04):
@@ -2402,10 +2446,11 @@
   }
 
   // Pill colour for a CR's `currentStatus`: "Discussed & Estimated" is
-  // green (2026-12-08, per request); anything else (QA(WIP), Pending
+  // green (2026-12-08, per request), and so is "Completed" (2026-12-29,
+  // SSO V2); anything else (QA(WIP), Pending
   // Clarity, ...) stays amber.
   function crCurrentCls(cr) {
-    return /^discussed\s*&\s*estimated$/i.test(String(cr.currentStatus || "").trim()) ? "is-estimated" : "is-wip";
+    return /^(discussed\s*&\s*estimated|completed)$/i.test(String(cr.currentStatus || "").trim()) ? "is-estimated" : "is-wip";
   }
 
   function crStatusPills(cr, approval) {
