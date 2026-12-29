@@ -37,6 +37,8 @@ import sys
 import openpyxl
 
 SHEET = "Task_Details"
+# Other QA views stored in qa.json, filled by their own scripts
+KEPT = ("playwright", "apiTesting")
 FIRST_DATA_ROW = 4  # rows 1-3 are the grouped header
 
 # 0-based column index in Task_Details -> qa.json key
@@ -198,17 +200,21 @@ def dump(doc):
     out = ["{"]
     if "_readme" in doc:
         out.append('  "_readme": %s,' % j(doc["_readme"]))
-    # Any other top-level key (e.g. "playwright") is kept as it is.
+    # Any other top-level key is kept as it is. KEPT lists write one row per line.
     for key in doc:
-        if key not in ("_readme", "weeks", "playwright"):
+        if key not in ("_readme", "weeks") + KEPT:
             out.append("  %s: %s," % (j(key), j(doc[key])))
-    if doc.get("playwright"):
-        out.append('  "playwright": [')
-        for ui, u in enumerate(doc["playwright"]):
-            out.append('    {"date": %s, "rows": [' % j(u["date"]))
-            for ri, r in enumerate(u["rows"]):
-                out.append("      " + j(r) + ("," if ri < len(u["rows"]) - 1 else ""))
-            out.append("    ]}" + ("," if ui < len(doc["playwright"]) - 1 else ""))
+    for key in KEPT:
+        entries = doc.get(key)
+        if not entries:
+            continue
+        out.append("  %s: [" % j(key))
+        for ei, e in enumerate(entries):
+            head = ", ".join("%s: %s" % (j(k), j(v)) for k, v in e.items() if k != "rows")
+            out.append('    {%s, "rows": [' % head)
+            for ri, r in enumerate(e["rows"]):
+                out.append("      " + j(r) + ("," if ri < len(e["rows"]) - 1 else ""))
+            out.append("    ]}" + ("," if ei < len(entries) - 1 else ""))
         out.append("  ],")
     out.append('  "weeks": [')
     for wi, w in enumerate(doc["weeks"]):
@@ -238,12 +244,11 @@ def main():
         "source": {"file": re.sub(r"^[0-9a-f]{8}-", "", a.xlsx.replace("\\", "/").split("/")[-1]), "sheet": SHEET, "from": start.isoformat(), "to": end.isoformat()},
         "weeks": weeks,
     }
-    # The Playwright updates come from another workbook, so carry them over.
+    # The Playwright and API Testing views have their own sources, so carry them over.
     if os.path.exists(a.out):
         with open(a.out, encoding="utf-8") as f:
-            kept = json.load(f).get("playwright")
-        if kept:
-            doc["playwright"] = kept
+            old = json.load(f)
+        doc.update({k: old[k] for k in KEPT if old.get(k)})
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(dump(doc))
     print("Wrote %d weeks to %s" % (len(weeks), a.out))
