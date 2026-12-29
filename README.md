@@ -105,6 +105,13 @@ Re-running a date replaces it, and `qa_import.py` keeps these entries. Totals
 add up every project row, so they can differ from the sheet's own Total row
 when its formula misses a project.
 
+**Playwright layout (2026-12-29).** Made for management: overall % passing and
+how many projects need attention, then one row per project, worst first, with
+Total, Designed, Pending, Executed, Pass and Failed beside a progress bar
+(passed, failed, no result yet, not designed) and what is left. Status is by %
+of all test cases passing: On track 90%+, Watch 60-89%, Needs attention below
+60%, the limits in the tracker's legend. Nothing extra is stored.
+
 **API Testing view (2026-12-29).** The fourth switch, **API Testing**, is the
 weekly API table: one row per resource and project with API TC Designed /
 Reviewed / Executed and Defects Logged / Closed / Reopen / Rejected, plus a
