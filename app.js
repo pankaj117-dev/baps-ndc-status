@@ -2453,7 +2453,15 @@
     return /^(discussed\s*&\s*estimated|completed)$/i.test(String(cr.currentStatus || "").trim()) ? "is-estimated" : "is-wip";
   }
 
+  // `hideApproval: true` (2026-12-29, SSO V2): the word "Approved" is left
+  // out of the row and the details screen; `approvalStatus` stays in the data.
+  function crHideApproval(cr, approval) {
+    return !!(cr && cr.hideApproval) && approval.cls === "is-approved";
+  }
+
   function crStatusPills(cr, approval) {
+    // An empty pill keeps the row's columns in place.
+    if (crHideApproval(cr, approval) && !cr.currentStatus) return el("span", null, []);
     const pill = el("span", { class: "cr-log-status " + approval.cls, title: cr.approvalStatus || "TBD" }, [approval.pill]);
     if (!cr.currentStatus || approval.closed) return pill;
     const wip = el("span", { class: "cr-log-status " + crCurrentCls(cr), title: "Current status" }, [cr.currentStatus]);
@@ -2478,7 +2486,7 @@
             cr.description ? el("span", { class: "cr-row-desc" }, [cr.description]) : null,
             // A pending CR with a current status shows just its two pills
             // (2026-11-30, SPM 1A CR-03), so the red line is left out.
-            (approval.pending && cr.currentStatus) || approval.closed
+            (approval.pending && cr.currentStatus) || approval.closed || crHideApproval(cr, approval)
               ? null
               : el(
                   "span",
@@ -7788,6 +7796,8 @@
             ? el("span", { class: "cr-log-status is-closed" }, [approval.pill])
             : cr.currentStatus && !approval.pending
             ? el("span", { class: "cr-log-status " + crCurrentCls(cr) }, [cr.currentStatus])
+            : crHideApproval(cr, approval)
+            ? null
             : el("span", { class: "cr-log-status " + approval.cls }, [approval.pending ? "Pending approval" : cr.approvalStatus || "Approved"]),
           cr.currentStatus && approval.pending ? el("span", { class: "cr-log-status " + crCurrentCls(cr) + " cr-detail-pill2" }, [cr.currentStatus]) : null,
         ]),
@@ -7799,6 +7809,7 @@
         el("dd", { class: "cr-detail-text" }, [cr.description || "—"]),
         el("dt", null, ["Submitted"]),
         el("dd", null, [(cr.submittedDate ? fmtDate(cr.submittedDate) : cr.submittedNote || "—") + (cr.by ? " · by " + cr.by : "")]),
+        ...(crHideApproval(cr, approval) ? [] : [
         el("dt", null, ["Approval"]),
         el("dd", { class: "cr-detail-approval" + (approval.pending ? " is-pending" : approval.missing ? " is-missing" : "") }, [
           approval.pending
@@ -7810,6 +7821,7 @@
             : approval.missing || approval.plain || approval.closed
             ? approval.line
             : "Approved by " + cr.approvedBy + " on " + fmtDate(cr.approvedDate),
+        ]),
         ]),
         ...(cr.currentStatus ? [el("dt", null, ["Current status"]), el("dd", null, [cr.currentStatus])] : []),
         ...(cr.uatDeploymentDate
