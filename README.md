@@ -88,6 +88,23 @@ variants of names merge (MYBKY / My Bky -> MyBKY, Walle -> WFS, and so on).
 To update, re-run the script on the latest workbook with a new `--to`
 date. The full mapping is in the script's header.
 
+**Playwright view (2026-12-29).** The third switch, **Playwright**, shows
+automation status per project: Total, Designed, Pending, Executed, Pass and
+Failed, with totals and an **Update** dropdown for earlier
+dates. The data sits in `qa.json` under `playwright`, one entry per date, and
+comes from the **Project Summary** sheet of the QA team's *Playwright
+Automation Tracker* workbook:
+
+```bash
+node scripts/unseal_dashboard.mjs
+python scripts/playwright_import.py "Playwright Automation Tracker – QA Team.xlsx" --date 2026-12-29
+node scripts/seal_dashboard.mjs
+```
+
+Re-running a date replaces it, and `qa_import.py` keeps these entries. Totals
+add up every project row, so they can differ from the sheet's own Total row
+when its formula misses a project.
+
 The tab opens on the latest week, and a **Week** dropdown shows earlier
 ones. Totals are never stored. The page adds them up. The rendering is in
 `qa.js` and the styles in `qa.css`, kept out of `app.js`. The global

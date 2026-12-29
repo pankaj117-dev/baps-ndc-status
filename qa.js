@@ -10,7 +10,12 @@
  *  - Resource-wise: the table, one row per resource and project.
  *  - Project-wise: KPI tiles for the week, plus a grouped bar chart of
  *    TC Designed / TC Modified / TC Executed / Defects Logged per project
- *    (rows summed by project name). */
+ *    (rows summed by project name).
+ *
+ * A third view, Playwright (2026-12-29), shows automation status per project
+ * from qa.json `playwright`: [ { date, rows: [ {project, total, designed, pending,
+ * executed, passed, failed} ] } ]. It has its own date dropdown. null means
+ * the tracker cell was blank, and shows as a dash. */
 (function () {
   "use strict";
 
@@ -50,12 +55,23 @@
   const VIEWS = [
     { id: "resource", label: "Resource-wise" },
     { id: "project", label: "Project-wise" },
+    { id: "playwright", label: "Playwright" },
+  ];
+
+  // Playwright columns, in the order of the tracker's Project Summary sheet.
+  const PW_COLS = [
+    { key: "total", label: "Total", cls: "qa-tile-rejected" },
+    { key: "designed", label: "Designed", cls: "qa-tile-designed" },
+    { key: "pending", label: "Pending", cls: "qa-tile-logged" },
+    { key: "executed", label: "Executed", cls: "qa-tile-executed" },
+    { key: "passed", label: "Pass", cls: "qa-tile-closed" },
+    { key: "failed", label: "Failed", cls: "qa-tile-reopen" },
   ];
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const SVG_NS = "http://www.w3.org/2000/svg";
 
-  const state = { weeks: [], idx: 0, view: "resource" };
+  const state = { weeks: [], idx: 0, view: "resource", playwright: [], pwIdx: 0 };
 
   function fmtDate(iso) {
     if (!iso) return "—";
@@ -279,14 +295,45 @@
     container.appendChild(body);
   }
 
+  /* ---------- Playwright ---------- */
+
+  function renderPlaywright(update) {
+    if (!update) return '<p class="qa-empty">No Playwright data yet. Add it with scripts/playwright_import.py.</p>';
+    const rows = update.rows || [];
+    const totals = {};
+    PW_COLS.forEach((c) => { totals[c.key] = rows.reduce((s, r) => s + num(r[c.key]), 0); });
+    const cell = (r, c) => {
+      const v = r[c.key];
+      const cls = c.key === "failed" && num(v) > 0 ? ' class="qa-pw-failed"' : "";
+      return "<td" + cls + ">" + (v == null ? "–" : num(v).toLocaleString("en-US")) + "</td>";
+    };
+    return '<div class="qa-tiles qa-tiles-pw">' +
+      PW_COLS.map((c) =>
+        '<div class="qa-tile ' + c.cls + '"><div class="qa-tile-value">' + totals[c.key].toLocaleString("en-US") +
+        '</div><div class="qa-tile-label">' + esc(c.label) + "</div></div>"
+      ).join("") + "</div>" +
+      '<div class="qa-table-wrap"><table class="qa-table qa-table-pw"><thead><tr><th class="qa-th-left">Project</th>' +
+      PW_COLS.map((c) => "<th>" + esc(c.label) + "</th>").join("") + "</tr></thead><tbody>" +
+      rows.map((r) => '<tr><td class="qa-td-left">' + esc(r.project) + "</td>" + PW_COLS.map((c) => cell(r, c)).join("") + "</tr>").join("") +
+      '</tbody><tfoot><tr class="qa-total"><td class="qa-td-left">Total (all projects)</td>' +
+      PW_COLS.map((c) => "<td>" + totals[c.key].toLocaleString("en-US") + "</td>").join("") +
+      "</tr></tfoot></table></div>";
+  }
+
   /* ---------- Shell ---------- */
 
   function render(root) {
     const weeks = state.weeks;
     const week = weeks[state.idx];
+    const isPw = state.view === "playwright";
+    const updates = state.playwright;
+    const update = updates[state.pwIdx];
     const view = VIEWS.find((v) => v.id === state.view) || VIEWS[0];
-    const options = weeks
-      .map((w, i) => '<option value="' + i + '"' + (i === state.idx ? " selected" : "") + ">" + esc(weekLabel(w)) + "</option>")
+    const labels = isPw ? updates.map((u) => fmtDate(u.date)) : weeks.map(weekLabel);
+    const selected = isPw ? state.pwIdx : state.idx;
+    const unit = isPw ? "update" : "week";
+    const options = labels
+      .map((l, i) => '<option value="' + i + '"' + (i === selected ? " selected" : "") + ">" + esc(l) + "</option>")
       .reverse()
       .join("");
     const viewBtns = VIEWS.map((v) =>
@@ -296,22 +343,24 @@
 
     root.innerHTML =
       '<div class="qa-card">' +
-      '<div class="qa-banner"><h2>Weekly QA Status — ' + esc(view.label) + "</h2>" +
-      '<span class="qa-banner-week">' + esc(weekLabel(week)) + "</span></div>" +
+      '<div class="qa-banner"><h2>' + (isPw ? "Playwright Automation Status" : "Weekly QA Status — " + esc(view.label)) + "</h2>" +
+      '<span class="qa-banner-week">' + (labels.length ? esc((isPw ? "As of " : "") + labels[selected]) : "") + "</span></div>" +
       '<div class="qa-toolbar">' +
       '<div class="qa-view-toggle" role="tablist">' + viewBtns + "</div>" +
-      '<label for="qaWeekSelect">Week</label>' +
+      '<label for="qaWeekSelect">' + (isPw ? "Update" : "Week") + "</label>" +
       '<select id="qaWeekSelect" class="global-filter-select">' + options + "</select>" +
-      '<span class="qa-toolbar-note">' + weeks.length + " week" + (weeks.length === 1 ? "" : "s") + " recorded</span></div>" +
+      '<span class="qa-toolbar-note">' + labels.length + " " + unit + (labels.length === 1 ? "" : "s") + " recorded</span></div>" +
       '<div id="qaViewBody"></div>' +
       "</div>";
 
     const body = root.querySelector("#qaViewBody");
-    if (view.id === "project") renderProjectView(body, week);
+    if (isPw) body.innerHTML = renderPlaywright(update);
+    else if (view.id === "project") renderProjectView(body, week);
     else body.innerHTML = renderTable(week);
 
     root.querySelector("#qaWeekSelect").addEventListener("change", (e) => {
-      state.idx = Number(e.target.value);
+      if (isPw) state.pwIdx = Number(e.target.value);
+      else state.idx = Number(e.target.value);
       render(root);
     });
     root.querySelectorAll(".qa-view-btn").forEach((b) =>
@@ -331,6 +380,8 @@
       return;
     }
     state.idx = state.weeks.length - 1;
+    state.playwright = ((data && data.playwright) || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    state.pwIdx = Math.max(0, state.playwright.length - 1);
     render(root);
   }
 

@@ -280,3 +280,8 @@
 
 .qa-table-wrap-tight { padding: 10px 0 0; }
 .qa-table-compact { min-width: 520px; }
+
+/* ---------- Playwright view (2026-12-29) ---------- */
+.qa-tiles-pw { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.qa-table-pw { min-width: 640px; }
+.qa-table td.qa-pw-failed { color: var(--red); font-weight: 700; }
