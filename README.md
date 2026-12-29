@@ -88,7 +88,8 @@ variants of names merge (MYBKY / My Bky -> MyBKY, Walle -> WFS, and so on).
 To update, re-run the script on the latest workbook with a new `--to`
 date. The full mapping is in the script's header.
 
-**Playwright view (2026-12-29).** The third switch, **Playwright**, shows
+**Test Automation view (2026-12-29).** The third switch, **Test Automation**
+(Playwright runs), shows
 automation status per project: Total, Designed, Pending, Executed, Pass and
 Failed, with totals and an **Update** dropdown for earlier
 dates. The data sits in `qa.json` under `playwright`, one entry per date, and
@@ -105,7 +106,7 @@ Re-running a date replaces it, and `qa_import.py` keeps these entries. Totals
 add up every project row, so they can differ from the sheet's own Total row
 when its formula misses a project.
 
-**Playwright layout (2026-12-29).** Made for management: overall % passing and
+**Test Automation layout (2026-12-29).** Made for management: overall % passing and
 how many projects need attention, then one row per project, worst first, with
 Total, Designed, Pending, Executed, Pass and Failed beside a progress bar
 (passed, failed, no result yet, not designed) and what is left. Status is by %
