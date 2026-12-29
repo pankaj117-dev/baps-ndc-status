@@ -15,7 +15,12 @@
  * A third view, Playwright (2026-12-29), shows automation status per project
  * from qa.json `playwright`: [ { date, rows: [ {project, total, designed, pending,
  * executed, passed, failed} ] } ]. It has its own date dropdown. null means
- * the tracker cell was blank, and shows as a dash. */
+ * the tracker cell was blank, and shows as a dash.
+ *
+ * A fourth view, API Testing (2026-12-29), is the weekly API test table from
+ * qa.json `apiTesting`: [ { weekStart, weekEnd, rows: [ {resource, project,
+ * designed, reviewed, executed, defectsLogged, defectsClosed, defectsReopen,
+ * defectsRejected} ] } ], with its own week dropdown. */
 (function () {
   "use strict";
 
@@ -56,6 +61,17 @@
     { id: "resource", label: "Resource-wise" },
     { id: "project", label: "Project-wise" },
     { id: "playwright", label: "Playwright" },
+    { id: "api", label: "API Testing" },
+  ];
+
+  const API_COLS = [
+    { key: "designed", label: "API TC Designed", group: "tc" },
+    { key: "reviewed", label: "API TC Reviewed", group: "tc" },
+    { key: "executed", label: "API TC Executed", group: "tc" },
+    { key: "defectsLogged", label: "Logged", group: "def" },
+    { key: "defectsClosed", label: "Closed", group: "def" },
+    { key: "defectsReopen", label: "Reopen", group: "def" },
+    { key: "defectsRejected", label: "Rejected", group: "def" },
   ];
 
   // Playwright columns, in the order of the tracker's Project Summary sheet.
@@ -71,7 +87,7 @@
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const SVG_NS = "http://www.w3.org/2000/svg";
 
-  const state = { weeks: [], idx: 0, view: "resource", playwright: [], pwIdx: 0 };
+  const state = { weeks: [], idx: 0, view: "resource", playwright: [], pwIdx: 0, api: [], apiIdx: 0 };
 
   function fmtDate(iso) {
     if (!iso) return "—";
@@ -320,6 +336,24 @@
       "</tr></tfoot></table></div>";
   }
 
+  /* ---------- API Testing ---------- */
+
+  function renderApi(week) {
+    if (!week) return '<p class="qa-empty">No API testing data yet. Add it with scripts/api_testing_add.py.</p>';
+    const rows = (week.rows || []).slice().sort((a, b) =>
+      String(a.resource).localeCompare(String(b.resource)) || String(a.project).localeCompare(String(b.project))
+    );
+    const sum = (key) => rows.reduce((s, r) => s + num(r[key]), 0);
+    return '<div class="qa-table-wrap"><table class="qa-table"><thead><tr>' +
+      '<th rowspan="2" class="qa-th-left">Name of Resource</th><th rowspan="2" class="qa-th-left">Project</th>' +
+      '<th colspan="3" class="qa-grp-tc">API Test Cases</th><th colspan="4" class="qa-grp-def">Defects</th></tr><tr>' +
+      API_COLS.map((c) => "<th>" + esc(c.label) + "</th>").join("") + "</tr></thead><tbody>" +
+      rows.map((r) => '<tr><td class="qa-td-left">' + esc(r.resource) + '</td><td class="qa-td-left">' + esc(r.project) + "</td>" +
+        API_COLS.map((c) => "<td>" + num(r[c.key]) + "</td>").join("") + "</tr>").join("") +
+      '</tbody><tfoot><tr class="qa-total"><td class="qa-td-left">Total (all resources)</td><td></td>' +
+      API_COLS.map((c) => "<td>" + sum(c.key) + "</td>").join("") + "</tr></tfoot></table></div>";
+  }
+
   /* ---------- Shell ---------- */
 
   function render(root) {
@@ -329,8 +363,9 @@
     const updates = state.playwright;
     const update = updates[state.pwIdx];
     const view = VIEWS.find((v) => v.id === state.view) || VIEWS[0];
-    const labels = isPw ? updates.map((u) => fmtDate(u.date)) : weeks.map(weekLabel);
-    const selected = isPw ? state.pwIdx : state.idx;
+    const isApi = state.view === "api";
+    const labels = isPw ? updates.map((u) => fmtDate(u.date)) : (isApi ? state.api : weeks).map(weekLabel);
+    const selected = isPw ? state.pwIdx : isApi ? state.apiIdx : state.idx;
     const unit = isPw ? "update" : "week";
     const options = labels
       .map((l, i) => '<option value="' + i + '"' + (i === selected ? " selected" : "") + ">" + esc(l) + "</option>")
@@ -355,11 +390,13 @@
 
     const body = root.querySelector("#qaViewBody");
     if (isPw) body.innerHTML = renderPlaywright(update);
+    else if (isApi) body.innerHTML = renderApi(state.api[state.apiIdx]);
     else if (view.id === "project") renderProjectView(body, week);
     else body.innerHTML = renderTable(week);
 
     root.querySelector("#qaWeekSelect").addEventListener("change", (e) => {
       if (isPw) state.pwIdx = Number(e.target.value);
+      else if (isApi) state.apiIdx = Number(e.target.value);
       else state.idx = Number(e.target.value);
       render(root);
     });
@@ -382,6 +419,8 @@
     state.idx = state.weeks.length - 1;
     state.playwright = ((data && data.playwright) || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     state.pwIdx = Math.max(0, state.playwright.length - 1);
+    state.api = sortedWeeks({ weeks: data && data.apiTesting });
+    state.apiIdx = Math.max(0, state.api.length - 1);
     render(root);
   }
 

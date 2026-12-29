@@ -105,6 +105,14 @@ Re-running a date replaces it, and `qa_import.py` keeps these entries. Totals
 add up every project row, so they can differ from the sheet's own Total row
 when its formula misses a project.
 
+**API Testing view (2026-12-29).** The fourth switch, **API Testing**, is the
+weekly API table: one row per resource and project with API TC Designed /
+Reviewed / Executed and Defects Logged / Closed / Reopen / Rejected, plus a
+total row and its own Week dropdown. The data sits in `qa.json` under
+`apiTesting`. Add a week with `python scripts/api_testing_add.py
+api-testing.json` between the unseal and seal steps above; the input format is
+in the script's header. That file has names in it, so it is gitignored.
+
 The tab opens on the latest week, and a **Week** dropdown shows earlier
 ones. Totals are never stored. The page adds them up. The rendering is in
 `qa.js` and the styles in `qa.css`, kept out of `app.js`. The global
