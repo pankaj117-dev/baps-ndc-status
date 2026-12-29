@@ -12,7 +12,7 @@
  *    TC Designed / TC Modified / TC Executed / Defects Logged per project
  *    (rows summed by project name).
  *
- * A third view, Playwright (2026-12-29), shows automation status per project
+ * A third view, Test Automation (Playwright, 2026-12-29), shows automation status per project
  * from qa.json `playwright`: [ { date, rows: [ {project, total, designed, pending,
  * executed, passed, failed} ] } ]. It has its own date dropdown. null means
  * the tracker cell was blank, and shows as a dash.
@@ -60,7 +60,7 @@
   const VIEWS = [
     { id: "resource", label: "Resource-wise" },
     { id: "project", label: "Project-wise" },
-    { id: "playwright", label: "Playwright" },
+    { id: "playwright", label: "Test Automation" },
     { id: "api", label: "API Testing" },
   ];
 
@@ -351,7 +351,7 @@
   }
 
   function renderPlaywright(update) {
-    if (!update) return '<p class="qa-empty">No Playwright data yet. Add it with scripts/playwright_import.py.</p>';
+    if (!update) return '<p class="qa-empty">No test automation data yet. Add it with scripts/playwright_import.py.</p>';
     const items = (update.rows || []).map(pwSummary)
       .sort((a, b) => a.pct - b.pct || b.total - a.total);
     const sum = (k) => items.reduce((s, p) => s + p[k], 0);
@@ -434,7 +434,7 @@
 
     root.innerHTML =
       '<div class="qa-card">' +
-      '<div class="qa-banner"><h2>' + (isPw ? "Playwright Automation Status" : "Weekly QA Status — " + esc(view.label)) + "</h2>" +
+      '<div class="qa-banner"><h2>' + (isPw ? "Test Automation Status" : "Weekly QA Status — " + esc(view.label)) + "</h2>" +
       '<span class="qa-banner-week">' + (labels.length ? esc((isPw ? "As of " : "") + labels[selected]) : "") + "</span></div>" +
       '<div class="qa-toolbar">' +
       '<div class="qa-view-toggle" role="tablist">' + viewBtns + "</div>" +
