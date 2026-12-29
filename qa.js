@@ -76,12 +76,12 @@
 
   // Playwright columns, in the order of the tracker's Project Summary sheet.
   const PW_COLS = [
-    { key: "total", label: "Total", cls: "qa-tile-rejected" },
-    { key: "designed", label: "Designed", cls: "qa-tile-designed" },
-    { key: "pending", label: "Pending", cls: "qa-tile-logged" },
-    { key: "executed", label: "Executed", cls: "qa-tile-executed" },
-    { key: "passed", label: "Pass", cls: "qa-tile-closed" },
-    { key: "failed", label: "Failed", cls: "qa-tile-reopen" },
+    { key: "total", label: "Total" },
+    { key: "designed", label: "Designed" },
+    { key: "pending", label: "Pending" },
+    { key: "executed", label: "Executed" },
+    { key: "passed", label: "Pass" },
+    { key: "failed", label: "Failed" },
   ];
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -313,27 +313,83 @@
 
   /* ---------- Playwright ---------- */
 
+  // Management summary (2026-12-29): one bar per project, worst first. Every
+  // test case is in exactly one part: passed, failed, not run or not designed.
+  // Status uses the tracker legend's limits, applied to % passing.
+  const PW_PARTS = [
+    { key: "passed", label: "Passed" },
+    { key: "failed", label: "Failed" },
+    { key: "notRun", label: "Designed, no result yet" },
+    { key: "notDesigned", label: "Not designed" },
+  ];
+  const PW_STATUS = [
+    { id: "risk", label: "Needs attention", icon: "▲", note: "below 60% passing", test: (p) => p < 60 },
+    { id: "watch", label: "Watch", icon: "●", note: "60–89% passing", test: (p) => p < 90 },
+    { id: "good", label: "On track", icon: "✓", note: "90% or more passing", test: () => true },
+  ];
+
+  // Whole percent; 100 only when everything passes, 0 only when nothing does.
+  function pwPct(n, total) {
+    if (!total || !n) return 0;
+    return n >= total ? 100 : Math.min(99, Math.max(1, Math.round((n / total) * 100)));
+  }
+
+  function pwSummary(r) {
+    const passed = num(r.passed), failed = num(r.failed);
+    const total = Math.max(num(r.total), num(r.designed), passed + failed);
+    const notDesigned = Math.max(0, total - Math.max(num(r.designed), passed + failed));
+    const notRun = total - notDesigned - passed - failed;
+    const pct = pwPct(passed, total);
+    const gaps = [
+      { n: failed, t: "failed" }, { n: notRun, t: "with no result" }, { n: notDesigned, t: "not designed" },
+    ].filter((g) => g.n > 0).sort((a, b) => b.n - a.n).slice(0, 2);
+    return {
+      project: r.project, row: r, total, passed, failed, notRun, notDesigned, pct,
+      status: PW_STATUS.find((s) => s.test(pct)),
+      why: gaps.length ? gaps.map((g) => g.n.toLocaleString("en-US") + " " + g.t).join(", ") : "All passing",
+    };
+  }
+
   function renderPlaywright(update) {
     if (!update) return '<p class="qa-empty">No Playwright data yet. Add it with scripts/playwright_import.py.</p>';
-    const rows = update.rows || [];
-    const totals = {};
-    PW_COLS.forEach((c) => { totals[c.key] = rows.reduce((s, r) => s + num(r[c.key]), 0); });
-    const cell = (r, c) => {
-      const v = r[c.key];
-      const cls = c.key === "failed" && num(v) > 0 ? ' class="qa-pw-failed"' : "";
-      return "<td" + cls + ">" + (v == null ? "–" : num(v).toLocaleString("en-US")) + "</td>";
-    };
+    const items = (update.rows || []).map(pwSummary)
+      .sort((a, b) => a.pct - b.pct || b.total - a.total);
+    const sum = (k) => items.reduce((s, p) => s + p[k], 0);
+    const total = sum("total");
+    const f = (n) => n.toLocaleString("en-US");
+    const tile = (cls, value, label, note) => '<div class="qa-tile ' + cls + '"><div class="qa-tile-value">' + value +
+      '</div><div class="qa-tile-label">' + esc(label) + '</div><div class="qa-pw-note">' + esc(note) + "</div></div>";
+    const count = (id) => items.filter((p) => p.status.id === id).length;
+    const tileCls = { risk: "qa-tile-reopen", watch: "qa-tile-logged", good: "qa-tile-closed" };
+
     return '<div class="qa-tiles qa-tiles-pw">' +
-      PW_COLS.map((c) =>
-        '<div class="qa-tile ' + c.cls + '"><div class="qa-tile-value">' + totals[c.key].toLocaleString("en-US") +
-        '</div><div class="qa-tile-label">' + esc(c.label) + "</div></div>"
-      ).join("") + "</div>" +
-      '<div class="qa-table-wrap"><table class="qa-table qa-table-pw"><thead><tr><th class="qa-th-left">Project</th>' +
-      PW_COLS.map((c) => "<th>" + esc(c.label) + "</th>").join("") + "</tr></thead><tbody>" +
-      rows.map((r) => '<tr><td class="qa-td-left">' + esc(r.project) + "</td>" + PW_COLS.map((c) => cell(r, c)).join("") + "</tr>").join("") +
-      '</tbody><tfoot><tr class="qa-total"><td class="qa-td-left">Total (all projects)</td>' +
-      PW_COLS.map((c) => "<td>" + totals[c.key].toLocaleString("en-US") + "</td>").join("") +
-      "</tr></tfoot></table></div>";
+      tile("qa-tile-designed", pwPct(sum("passed"), total) + "%", "Passing overall", f(sum("passed")) + " of " + f(total) + " test cases") +
+      PW_STATUS.map((s) => tile(tileCls[s.id], count(s.id), s.label, "projects " + s.note)).join("") + "</div>" +
+      '<div class="qa-pw-list"><div class="qa-legend qa-pw-legend">' +
+      PW_PARTS.map((p) => '<span class="qa-legend-item"><span class="qa-swatch qa-pw-' + p.key + '"></span>' + esc(p.label) + "</span>").join("") + "</div>" +
+      '<div class="qa-pw-row qa-pw-head"><div>Project</div><div>Status</div>' +
+      PW_COLS.map((c) => '<div class="qa-pw-num">' + esc(c.label) + "</div>").join("") +
+      '<div>Progress</div><div class="qa-pw-pct">Passing</div><div>What is left</div></div>' +
+      items.map((p) => {
+        const tip = p.project + ": " + PW_PARTS.map((x) => x.label + " " + f(p[x.key])).join(", ") + " (total " + f(p.total) + ")";
+        return '<div class="qa-pw-row"><div class="qa-pw-name">' + esc(p.project) + "</div>" +
+          '<div class="qa-pw-pill qa-pw-' + p.status.id + '"><span aria-hidden="true">' + p.status.icon + "</span> " + esc(p.status.label) + "</div>" +
+          PW_COLS.map((c) => {
+            const v = p.row[c.key];
+            return '<div class="qa-pw-num' + (c.key === "failed" && num(v) > 0 ? " qa-pw-bad" : "") + '" data-label="' + esc(c.label) + '">' +
+              (v == null ? "–" : f(num(v))) + "</div>";
+          }).join("") +
+          '<div class="qa-pw-bar" role="img" aria-label="' + esc(tip) + '" title="' + esc(tip) + '">' +
+          PW_PARTS.filter((x) => p[x.key] > 0).map((x) => '<span class="qa-pw-' + x.key + '" style="flex:' + p[x.key] + ' 0 0"></span>').join("") + "</div>" +
+          '<div class="qa-pw-pct">' + p.pct + "%</div>" +
+          '<div class="qa-pw-why">' + esc(p.why) + "</div></div>";
+      }).join("") +
+      '<div class="qa-pw-row qa-pw-total"><div class="qa-pw-name">Total</div><div class="qa-pw-pill">' + items.length + " projects</div>" +
+      PW_COLS.map((c) => '<div class="qa-pw-num" data-label="' + esc(c.label) + '">' +
+        f((update.rows || []).reduce((n, r) => n + num(r[c.key]), 0)) + "</div>").join("") +
+      '<div class="qa-pw-bar" aria-hidden="true">' +
+      PW_PARTS.filter((x) => sum(x.key) > 0).map((x) => '<span class="qa-pw-' + x.key + '" style="flex:' + sum(x.key) + ' 0 0"></span>').join("") + "</div>" +
+      '<div class="qa-pw-pct">' + pwPct(sum("passed"), total) + '%</div><div class="qa-pw-why"></div></div></div>';
   }
 
   /* ---------- API Testing ---------- */
