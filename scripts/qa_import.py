@@ -30,6 +30,7 @@ import argparse
 import collections
 import datetime as dt
 import json
+import os
 import re
 import sys
 
@@ -195,8 +196,20 @@ def dump(doc):
     """JSON with one resource row per line, so weekly diffs stay readable."""
     j = lambda v: json.dumps(v, ensure_ascii=False)
     out = ["{"]
-    out.append('  "_readme": %s,' % j(doc["_readme"]))
-    out.append('  "source": %s,' % j(doc["source"]))
+    if "_readme" in doc:
+        out.append('  "_readme": %s,' % j(doc["_readme"]))
+    # Any other top-level key (e.g. "playwright") is kept as it is.
+    for key in doc:
+        if key not in ("_readme", "weeks", "playwright"):
+            out.append("  %s: %s," % (j(key), j(doc[key])))
+    if doc.get("playwright"):
+        out.append('  "playwright": [')
+        for ui, u in enumerate(doc["playwright"]):
+            out.append('    {"date": %s, "rows": [' % j(u["date"]))
+            for ri, r in enumerate(u["rows"]):
+                out.append("      " + j(r) + ("," if ri < len(u["rows"]) - 1 else ""))
+            out.append("    ]}" + ("," if ui < len(doc["playwright"]) - 1 else ""))
+        out.append("  ],")
     out.append('  "weeks": [')
     for wi, w in enumerate(doc["weeks"]):
         out.append('    {"weekStart": %s, "weekEnd": %s, "rows": [' % (j(w["weekStart"]), j(w["weekEnd"])))
@@ -225,6 +238,12 @@ def main():
         "source": {"file": re.sub(r"^[0-9a-f]{8}-", "", a.xlsx.replace("\\", "/").split("/")[-1]), "sheet": SHEET, "from": start.isoformat(), "to": end.isoformat()},
         "weeks": weeks,
     }
+    # The Playwright updates come from another workbook, so carry them over.
+    if os.path.exists(a.out):
+        with open(a.out, encoding="utf-8") as f:
+            kept = json.load(f).get("playwright")
+        if kept:
+            doc["playwright"] = kept
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(dump(doc))
     print("Wrote %d weeks to %s" % (len(weeks), a.out))
