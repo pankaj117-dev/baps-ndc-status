@@ -44,6 +44,18 @@ project opens its details. The code is in `summary.js` / `summary.css`.
 `app.js` shares its data, filters and helpers as `window.NDC` and fires
 `ndc:render` when they change.
 
+## Feedback tab (2026-12-30)
+
+**Feedback** (after Dependencies) lists the feedback from every project in one
+place, newest first. It reads the same `notes.json` entries as each project's
+own Feedback section, so nothing is stored for it, and a row looks and works
+the same in both places, including *Mark resolved*. The Project and PM filters
+apply. **Status** (Open / In progress / Completed) and the search box are for
+this tab only. Search looks in the feedback text, project, PM, who raised it,
+mitigation, progress, next steps and resolution. Notes typed under *Notes from
+the call* stay in that person's browser and are not listed. The code is in
+`feedback.js` / `feedback.css`.
+
 ## QA tab (2026-11-18)
 
 The **QA** tab (after Team Performance) shows the weekly *QA Status —

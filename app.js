@@ -494,6 +494,7 @@
   function refreshProjectViews(projectId) {
     renderMetrics();
     renderCards();
+    notifyExtraTabs();
     const overlay = document.getElementById("projectDetail");
     if (!overlay.hidden) {
       const project = DATA.projects.find((p) => p.id === projectId);
@@ -6810,8 +6811,15 @@
     }
   }
 
-  // One feedback / follow-up note, open or resolved. Used by the Feedback
-  // history and by the Follow-ups tab.
+  // "open" | "inprogress" | "completed": the same three states the pill in
+  // buildNoteRow shows. The Feedback tab filters on it.
+  function noteState(n) {
+    if (noteStatus(n) !== "open") return "completed";
+    return /in[\s-]*progress/i.test(n.workStatus || "") ? "inprogress" : "open";
+  }
+
+  // One feedback / follow-up note, open or resolved. Used by the project's
+  // Feedback section and by the Feedback tab (feedback.js).
   function buildNoteRow(n, p) {
     const effective = noteStatus(n);
     const locallyOnly = effective === "resolved" && n.status !== "resolved";
@@ -6819,7 +6827,7 @@
     // that is being worked on. It still counts as open, but its pill reads
     // IN PROGRESS (amber), and `progressUpdates` / `nextSteps` (lists of
     // strings) are shown under the text.
-    const inProgress = effective === "open" && /in[\s-]*progress/i.test(n.workStatus || "");
+    const inProgress = noteState(n) === "inprogress";
     const noteList = (title, items) =>
       (items || []).filter(Boolean).length
         ? [el("div", { class: "note-mitigation note-list" }, [
@@ -8660,7 +8668,10 @@
     const showTeam = tabKey === "deps";
     teamGroup.hidden = !showTeam;
     teamSep.hidden = !showTeam;
-    hint.textContent = showTeam ? "Team filter is for this tab" : "Applies to every tab";
+    const showFeedbackStatus = tabKey === "feedback";
+    document.getElementById("feedbackStatusFilterGroup").hidden = !showFeedbackStatus;
+    document.getElementById("feedbackStatusFilterSep").hidden = !showFeedbackStatus;
+    hint.textContent = showTeam ? "Team filter is for this tab" : showFeedbackStatus ? "Status filter is for this tab" : "Applies to every tab";
     updateGlobalFilterUI();
   }
 
@@ -8759,6 +8770,10 @@
       openProjectDetail,
       summaryBadges,
       openStageDetail,
+      getNotes: () => NOTES,
+      noteState,
+      buildNoteRow,
+      fmtDate,
       recoveryInfo,
       businessDaysBetweenIso,
       pipelineStages: PIPELINE_STAGES.slice(),
