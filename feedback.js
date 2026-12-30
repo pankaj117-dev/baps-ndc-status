@@ -7,10 +7,11 @@
 (function () {
   "use strict";
 
-  let status = "all";
+  // Several can be on at once. Work still to do shows first; completed is one click away.
+  const selected = new Set(["open", "inprogress"]);
   let query = "";
 
-  const STATES = [["open", "open"], ["inprogress", "in progress"], ["completed", "completed"]];
+  const STATES = [["open", "Open"], ["inprogress", "In progress"], ["completed", "Completed"]];
 
   function make(tag, className, text) {
     const node = document.createElement(tag);
@@ -62,17 +63,19 @@
         const text = searchText(r.n, r.p);
         return words.every((w) => text.includes(w));
       });
-    const rows = matched.filter((r) => status === "all" || r.state === status).sort(compare);
+    const rows = matched.filter((r) => selected.has(r.state)).sort(compare);
 
     // The counts cover every status, so they still show the split while
-    // the list is narrowed to one.
+    // some statuses are switched off.
     document.getElementById("feedbackCounts").textContent =
       matched.length + " submitted · " +
-      STATES.map(([key, label]) => matched.filter((r) => r.state === key).length + " " + label).join(" · ");
+      STATES.map(([key, label]) => matched.filter((r) => r.state === key).length + " " + label.toLowerCase()).join(" · ");
 
     list.textContent = "";
     if (!rows.length) {
-      list.appendChild(make("p", "empty-note", "No feedback matches the current filters."));
+      list.appendChild(make("p", "empty-note", selected.size
+        ? "No feedback matches the current filters."
+        : "Select at least one status to see feedback."));
       return;
     }
     rows.forEach((r) => list.appendChild(buildRow(NDC, r)));
@@ -82,16 +85,18 @@
     if (window.NDC && window.NDC.getData()) render(window.NDC);
   }
 
-  const select = document.getElementById("feedbackStatusFilter");
-  const clear = document.getElementById("feedbackStatusClear");
-  function setStatus(value) {
-    status = value;
-    select.value = value;
-    clear.hidden = value === "all";
-    draw();
-  }
-  select.addEventListener("change", () => setStatus(select.value));
-  clear.addEventListener("click", () => setStatus("all"));
+  const group = document.getElementById("feedbackStatusFilter");
+  STATES.forEach(([key, label]) => {
+    const button = make("button", "fb-state", label);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(selected.has(key)));
+    button.addEventListener("click", () => {
+      if (!selected.delete(key)) selected.add(key);
+      button.setAttribute("aria-pressed", String(selected.has(key)));
+      draw();
+    });
+    group.appendChild(button);
+  });
   document.getElementById("feedbackSearch").addEventListener("input", (e) => {
     query = e.target.value;
     draw();
