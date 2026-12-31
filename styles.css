@@ -3647,6 +3647,16 @@ body.no-scroll { overflow: hidden; }
 .note-row.is-inprogress .note-status { background: var(--amber-bg); color: var(--amber); }
 .note-list ul { margin: 4px 0 0; padding-left: 18px; }
 .note-list li + li { margin-top: 2px; }
+.note-row.is-onhold .note-status { background: var(--line); color: var(--ink-soft); }
+.note-action { display: grid; grid-template-columns: minmax(0, 1fr) 200px 170px; gap: 14px; padding: 6px 0; }
+.note-action + .note-action { border-top: 1px solid var(--line); }
+.note-action-head { padding-top: 0; font-weight: 700; }
+.note-action-owner { font-weight: 600; }
+.note-action-eta.is-late { color: var(--red); font-weight: 700; }
+@media (max-width: 760px) {
+  .note-action { grid-template-columns: 1fr; gap: 2px; padding: 8px 0; }
+  .note-action-head { display: none; }
+}
 
 .note-images {
   grid-column: 2 / -1;
