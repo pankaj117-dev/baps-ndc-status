@@ -7,11 +7,12 @@
 (function () {
   "use strict";
 
-  // Several can be on at once. Work still to do shows first; completed is one click away.
+  // Several can be on at once. Work still to do shows first; on hold and
+  // completed are one click away.
   const selected = new Set(["open", "inprogress"]);
   let query = "";
 
-  const STATES = [["open", "Open"], ["inprogress", "In progress"], ["completed", "Completed"]];
+  const STATES = [["open", "Open"], ["inprogress", "In progress"], ["onhold", "On hold"], ["completed", "Completed"]];
 
   function make(tag, className, text) {
     const node = document.createElement(tag);
@@ -21,8 +22,9 @@
   }
 
   function searchText(n, p) {
-    return [n.text, p.name, p.owner, n.raisedBy, n.mitigationImpact, n.resolutionNote]
+    return [n.text, p.name, p.owner, n.raisedBy, n.source, n.mitigationImpact, n.resolutionNote]
       .concat(n.progressUpdates || [], n.nextSteps || [])
+      .concat(...(n.actions || []).map((a) => [a.text, a.owner, a.eta]))
       .filter(Boolean)
       .join(" ")
       .toLowerCase();

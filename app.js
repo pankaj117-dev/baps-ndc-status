@@ -6811,11 +6811,35 @@
     }
   }
 
-  // "open" | "inprogress" | "completed": the same three states the pill in
+  // "open" | "inprogress" | "onhold" | "completed": the same states the pill in
   // buildNoteRow shows. The Feedback tab filters on it.
   function noteState(n) {
     if (noteStatus(n) !== "open") return "completed";
-    return /in[\s-]*progress/i.test(n.workStatus || "") ? "inprogress" : "open";
+    const work = n.workStatus || "";
+    if (/on[\s-]*hold/i.test(work)) return "onhold";
+    return /in[\s-]*progress/i.test(work) ? "inprogress" : "open";
+  }
+
+  // Actions on a note (2026-12-31): `actions: [{ text, owner, eta }]`, one per
+  // person. `eta` is a date (YYYY-MM-DD) or words such as "ASAP". A date in the
+  // past reads OVERDUE while the note is open and not on hold.
+  function noteActions(n) {
+    const actions = (n.actions || []).filter((a) => a && (a.text || a.owner || a.eta));
+    if (!actions.length) return [];
+    const state = noteState(n);
+    const live = state === "open" || state === "inprogress";
+    return [el("div", { class: "note-mitigation note-actions" }, [
+      el("div", { class: "note-action note-action-head" }, [el("span", null, ["Action"]), el("span", null, ["Owner"]), el("span", null, ["ETA"])]),
+      ...actions.map((a) => {
+        const isDate = /^\d{4}-\d{2}-\d{2}$/.test(a.eta || "");
+        const late = live && isDate && a.eta < todayISO();
+        return el("div", { class: "note-action" }, [
+          el("span", null, [a.text || "–"]),
+          el("span", { class: "note-action-owner" }, [a.owner || "No owner"]),
+          el("span", { class: "note-action-eta" + (late ? " is-late" : "") }, [(isDate ? fmtDate(a.eta) : a.eta || "No ETA") + (late ? " · overdue" : "")]),
+        ]);
+      }),
+    ])];
   }
 
   // One feedback / follow-up note, open or resolved. Used by the project's
@@ -6828,6 +6852,7 @@
     // IN PROGRESS (amber), and `progressUpdates` / `nextSteps` (lists of
     // strings) are shown under the text.
     const inProgress = noteState(n) === "inprogress";
+    const onHold = noteState(n) === "onhold";
     const noteList = (title, items) =>
       (items || []).filter(Boolean).length
         ? [el("div", { class: "note-mitigation note-list" }, [
@@ -6835,14 +6860,15 @@
             el("ul", null, items.filter(Boolean).map((t) => el("li", null, [t]))),
           ])]
         : [];
-    return el("div", { class: "note-row " + (effective === "open" ? "is-open" : "is-resolved") + (inProgress ? " is-inprogress" : "") }, [
-      el("span", { class: "note-status" }, [inProgress ? "IN PROGRESS" : effective === "open" ? "OPEN" : "COMPLETED"]),
+    return el("div", { class: "note-row " + (effective === "open" ? "is-open" : "is-resolved") + (inProgress ? " is-inprogress" : "") + (onHold ? " is-onhold" : "") }, [
+      el("span", { class: "note-status" }, [inProgress ? "IN PROGRESS" : onHold ? "ON HOLD" : effective === "open" ? "OPEN" : "COMPLETED"]),
       el("span", { class: "note-text" }, [n.text]),
       ...(n.mitigationImpact
         ? [el("span", { class: "note-mitigation" }, ["Mitigation / impact: " + n.mitigationImpact])]
         : []),
       ...noteList("Progress update", n.progressUpdates),
       ...noteList("Next steps", n.nextSteps),
+      ...noteActions(n),
       ...(n.status === "resolved" && n.resolutionNote
         ? [el("span", { class: "note-mitigation" }, ["Resolution: " + n.resolutionNote])]
         : []),
@@ -6855,9 +6881,9 @@
           ))]
         : []),
       el("span", { class: "note-meta" }, [
-        n.raisedBy || "",
+        [n.raisedBy, n.source].filter(Boolean).join(" · "),
         effective === "resolved"
-          ? (n.raisedBy ? " · " : "") +
+          ? (n.raisedBy || n.source ? " · " : "") +
             "Completed" +
             (n.resolvedAt ? " " + fmtDate((n.resolvedAt || "").slice(0, 10)) : "") +
             (n.resolvedBy ? " · " + n.resolvedBy : "") +

@@ -50,9 +50,11 @@ project opens its details. The code is in `summary.js` / `summary.css`.
 place, newest first. It reads the same `notes.json` entries as each project's
 own Feedback section, so nothing is stored for it, and a row looks and works
 the same in both places, including *Mark resolved*. The Project and PM filters
-apply. **Status** (Open / In progress / Completed) and the search box are for
-this tab only. Several statuses can be on at once; it opens with Open and In
-progress on, so completed feedback is hidden until it is switched on. Search looks in the feedback text, project, PM, who raised it,
+apply. **Status** (Open / In progress / On hold / Completed) and the search box
+are for this tab only. Several statuses can be on at once; it opens with Open
+and In progress on, so the others are hidden until they are switched on.
+A note can also have `source`, `workStatus: "On hold"` and `actions`, a list of
+`{ text, owner, eta }`; an `eta` date in the past reads *overdue*. Search looks in the feedback text, project, PM, who raised it,
 mitigation, progress, next steps and resolution. Notes typed under *Notes from
 the call* stay in that person's browser and are not listed. The code is in
 `feedback.js` / `feedback.css`.
